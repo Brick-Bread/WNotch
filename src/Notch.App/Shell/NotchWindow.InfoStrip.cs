@@ -244,6 +244,7 @@ public partial class NotchWindow
     private double CentreWidth(NotchMode mode, Activity? top) => mode switch
     {
         NotchMode.Compact when top?.Tier == ActivityTier.Glance => _glanceWidth,
+        NotchMode.Compact when top is not null && IsMedia(top) && top.PillWidth is null => _mediaPillWidth + (_deadlineChipShown ? DeadlineChipRoom : 0),
         NotchMode.Compact => PillWidth(top) + (_deadlineChipShown ? DeadlineChipRoom : 0),
         _ => 0,
     };

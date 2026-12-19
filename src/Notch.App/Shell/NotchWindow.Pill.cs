@@ -40,6 +40,13 @@ public partial class NotchWindow
         _ => 360,
     };
 
+    /// <summary>The narrowest and widest the music in the pill may be; between them it is as wide as what it shows.</summary>
+    private const double MinMediaPillWidth = 160;
+    private const double MaxMediaPillWidth = 380;
+
+    /// <summary>How wide the music in the pill is: its artwork, title and artist, and the moving bars, and no wider.</summary>
+    private double _mediaPillWidth = MaxMediaPillWidth;
+
     private const int MaxGlanceItems = 6;
     private const double MaxGlanceWidth = 520;
 
@@ -257,6 +264,34 @@ public partial class NotchWindow
 
         RunDots(dots);
         RunWave(wave);
+
+        if (IsMedia(top))
+        {
+            _mediaPillWidth = MeasureMediaPill();
+        }
+    }
+
+    /// <summary>
+    /// The music's width in the pill as it is now: the layer's ends, the artwork, the title and artist at their natural
+    /// width, and the bars. A long title is cut at <see cref="MaxMediaPillWidth"/> and scrolls; a short one leaves no gap.
+    /// The deadline chip, when it shows, is added on top (<see cref="CentreWidth"/>).
+    /// </summary>
+    private double MeasureMediaPill()
+    {
+        var unbounded = new Size(double.PositiveInfinity, double.PositiveInfinity);
+        double text = 0;
+        if (CompactText.Child is UIElement line)
+        {
+            line.Measure(unbounded);
+            text = line.DesiredSize.Width;
+        }
+
+        CompactWave.Measure(unbounded);
+        Thickness ends = CompactLayer.Margin;
+        Thickness gap = CompactText.Margin;
+        // Two pixels spare, so rounding at the display's scale never leaves a title that fits a hair too long, scrolling.
+        double width = ends.Left + CompactIcon.Width + gap.Left + text + gap.Right + CompactWave.DesiredSize.Width + ends.Right + 2;
+        return Math.Clamp(Math.Ceiling(width), MinMediaPillWidth, MaxMediaPillWidth);
     }
 
     /// <summary>Stops the pill's moving parts while it is not showing them.</summary>
