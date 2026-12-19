@@ -209,6 +209,16 @@
                                 <TextBlock x:Name="PluginThemeProblem" Style="{StaticResource Help}" Foreground="{DynamicResource DangerBrush}"
                                            Visibility="Collapsed" />
                                 <DockPanel Style="{StaticResource Row}">
+                                    <TextBlock Text="Animation" Style="{StaticResource RowLabel}" />
+                                    <ComboBox x:Name="Motion" DockPanel.Dock="Right" Width="260"
+                                              ToolTip="How the notch moves as it opens, closes and changes size.">
+                                        <ComboBoxItem Content="Smooth (soft overshoot)" />
+                                        <ComboBoxItem Content="Bouncy (more spring)" />
+                                        <ComboBoxItem Content="Snappy (quick, no overshoot)" />
+                                        <ComboBoxItem Content="Gentle (slow, less movement)" />
+                                    </ComboBox>
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource Row}">
                                     <TextBlock Text="Accent" Style="{StaticResource RowLabel}" />
                                     <!-- One swatch per colour, added in code. -->
                                     <StackPanel x:Name="AccentSwatches" DockPanel.Dock="Right" Orientation="Horizontal" />
@@ -244,6 +254,34 @@
                                 <CheckBox x:Name="ShowPower" Content="Charging and low battery" />
                                 <CheckBox x:Name="ShowBluetooth" Content="Bluetooth devices connecting" />
                                 <CheckBox x:Name="ShowCapsLock" Content="Caps Lock switching on or off" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="INFO STRIP" Style="{StaticResource Heading}" />
+                        <Border Style="{StaticResource Group}">
+                            <StackPanel>
+                                <CheckBox x:Name="PillInfoStrip" Content="Show more beside the pill's activity, between dividers"
+                                          ToolTip="The closed notch grows wider to show the segments ticked below, either side of what it shows. With nothing going on, they make the resting pill." />
+                                <StackPanel IsEnabled="{Binding IsChecked, ElementName=PillInfoStrip}">
+                                    <TextBlock Style="{StaticResource Help}" Margin="0,6,0,4"
+                                               Text="Tick what to show. Higher in the list gets room first; the ones that fit are shown left to right in this order." />
+                                    <!-- One row per segment: a tick box and up and down buttons, added in code. -->
+                                    <StackPanel x:Name="PillSegmentList" Margin="0,0,0,4" />
+                                    <DockPanel Style="{StaticResource Row}" LastChildFill="True">
+                                        <TextBlock Text="Widest the pill may grow" Style="{StaticResource RowLabel}" />
+                                        <TextBlock x:Name="PillMaxWidthText" DockPanel.Dock="Right" Width="64" TextAlignment="Right"
+                                                   VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"
+                                                   Typography.NumeralAlignment="Tabular" />
+                                        <Slider x:Name="PillMaxWidth" TickFrequency="20" IsSnapToTickEnabled="True"
+                                                SmallChange="20" LargeChange="100" VerticalAlignment="Center" Margin="40,0,0,0" />
+                                    </DockPanel>
+                                    <DockPanel Style="{StaticResource Row}">
+                                        <TextBlock Text="Weather for" Style="{StaticResource RowLabel}" />
+                                        <CheckBox x:Name="PillWeatherFahrenheit" DockPanel.Dock="Right" Content="°F" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                        <TextBox x:Name="PillWeatherCity" DockPanel.Dock="Right" Width="200"
+                                                 ToolTip="A city name, such as London. Leave empty to use the city of the first Weather widget on Home." />
+                                    </DockPanel>
+                                </StackPanel>
                             </StackPanel>
                         </Border>
                     </StackPanel>

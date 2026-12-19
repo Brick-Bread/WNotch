@@ -13,7 +13,7 @@ public static class PluginApi
     /// its manifest (<c>apiVersion</c>); Notch runs plugins written for this version or an older
     /// one, and refuses those that need a newer one.
     /// </summary>
-    public const int Version = 11;
+    public const int Version = 12;
 }
 
 /// <summary>
@@ -84,6 +84,9 @@ public interface IPluginHost
 
     /// <summary>Draws the light around the pill in place of the current activity's glow. API version 7.</summary>
     IPluginGlow Glow { get; }
+
+    /// <summary>Segments of the plugin's own in the pill's info strip. API version 12.</summary>
+    IPluginPill Pill { get; }
 
     /// <summary>How loud the PC's sound output is, in total and by pitch. API version 7.</summary>
     IPluginAudio Audio { get; }

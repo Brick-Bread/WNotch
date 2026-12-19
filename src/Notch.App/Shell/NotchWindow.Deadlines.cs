@@ -113,7 +113,8 @@ public partial class NotchWindow
     /// </summary>
     private void FillDeadlineChip(Activity top)
     {
-        Deadline? next = _settings.DeadlinesInPill ? _deadlines.Next() : null;
+        // The info strip's Deadline segment says the same thing, with the title; then the chip stays away.
+        Deadline? next = _settings.DeadlinesInPill && !SegmentOn(Notch.Core.Shell.PillSegmentKind.Deadline) ? _deadlines.Next() : null;
         bool show = next is not null
             && top.Id != DeadlineActivities.PillId
             && top.Tier is ActivityTier.Ongoing or ActivityTier.Attention;

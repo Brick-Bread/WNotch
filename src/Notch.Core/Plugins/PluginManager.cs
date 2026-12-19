@@ -132,6 +132,9 @@ public sealed class PluginManager : IDisposable
     /// <summary>The frames plugins draw the glow with.</summary>
     public PluginGlowBoard Glow { get; } = new();
 
+    /// <summary>Plugins' segments in the pill's info strip. API version 12.</summary>
+    public PluginPillBoard Pill { get; } = new();
+
     /// <summary>The loudness of the sound output, for plugins that read it. The app supplies the analysis.</summary>
     public PluginAudioHub Audio { get; } = new();
 
@@ -666,7 +669,7 @@ public sealed class PluginManager : IDisposable
 
             slot.Factory ??= _loader(manifest, LoadDirectory(slot));
             slot.Host = new PluginHost(
-                manifest, slot.Directory, Path.Combine(_dataDirectory, slot.DataId ?? manifest.Id), _activities, _cards, Pages, Themes, Glow, Audio, ShellState, Bus, _log, Widgets, Palette, Hotkeys, Deadlines);
+                manifest, slot.Directory, Path.Combine(_dataDirectory, slot.DataId ?? manifest.Id), _activities, _cards, Pages, Themes, Glow, Audio, ShellState, Bus, _log, Widgets, Palette, Hotkeys, Deadlines, Pill);
             slot.Instance = slot.Factory();
             slot.Instance.Start(slot.Host);
 

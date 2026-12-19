@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Notch.Core.Activities;
+using Notch.Core.Animation;
 using Notch.Core.Agents;
 using Notch.App.Terminal;
 using Notch.Core.Media;
@@ -56,6 +57,7 @@ public partial class NotchWindow : Window
     private readonly PluginShellState _shellState;
     private readonly PluginGlowBoard _pluginGlow;
     private readonly PluginWidgetBoard _pluginWidgets;
+    private readonly PluginPillBoard _pluginPill;
     private bool _pluginGlowAllowed;
     private readonly FileShelf _shelf;
     private readonly SettingsStore _settingsStore;
@@ -104,9 +106,12 @@ public partial class NotchWindow : Window
         AppSettings settings,
         AgentBoard agents,
         Func<AgentEntry, bool> focusDetectedAgent,
-        Notch.Core.Deadlines.DeadlineBoard deadlines)
+        Notch.Core.Deadlines.DeadlineBoard deadlines,
+        PluginPillBoard pluginPill)
     {
         InitializeComponent();
+        _pluginPill = pluginPill;
+        _pluginPill.Changed += OnPluginPillChanged;
         _agents = agents;
         _focusDetectedAgent = focusDetectedAgent;
 
@@ -136,9 +141,12 @@ public partial class NotchWindow : Window
         InitializeClipboard();
         InitializePalette();
         InitializeDeadlines(deadlines);
+        InitializePillMotion();
+        _settings.PillSegments = PillInfo.Normalize(_settings.PillSegments);
 
         Shape idle = ShapeFor(NotchMode.Idle);
         _animator = new NotchAnimator(idle.Width, idle.Height, idle.Radius);
+        _animator.Tuning = MotionTuning.For(settings.Motion);
         _animator.Frame += ApplyShape;
         _animator.Settled += ShrinkWindowWhenClear;
         ApplyShape();
@@ -213,7 +221,11 @@ public partial class NotchWindow : Window
 
     private Shape RestingShapeFor(NotchMode mode) => mode switch
     {
-        NotchMode.Compact => new Shape(_pillActivity?.Tier == ActivityTier.Glance ? _glanceWidth : PillWidth(_pillActivity) + (_deadlineChipShown ? DeadlineChipRoom : 0), CompactHeight, CompactHeight / 2),
+        NotchMode.Compact when _infoWidth > 0 => new Shape(_infoWidth, CompactHeight, CompactHeight / 2),
+        NotchMode.Compact => new Shape(CentreWidth(NotchMode.Compact, _pillActivity), CompactHeight, CompactHeight / 2),
+
+        // With the info strip the resting notch is the strip itself, as tall as a live activity.
+        NotchMode.Idle when IdleShowsStrip => new Shape(_infoWidth, CompactHeight, CompactHeight / 2),
         NotchMode.Peek => new Shape(380, PeekHeight, PeekHeight / 2),
         NotchMode.Expanded when _tab == NotchTab.Terminal => new Shape(920, 540, ExpandedRadius),
         NotchMode.Expanded when _tab == NotchTab.Stats => new Shape(640, 290, ExpandedRadius),
@@ -233,7 +245,7 @@ public partial class NotchWindow : Window
     // taskbar is laid out for (IslandPlacement.PillHeight).
     private double IdleHeight => _placement.AtBottom ? IslandPlacement.PillHeight : 10;
 
-    private double CompactHeight => _placement.AtBottom ? IslandPlacement.PillHeight : 26;
+    private double CompactHeight => _placement.AtBottom ? IslandPlacement.PillHeight : 28;
 
     // A HUD (volume, Caps Lock, a toast) is a little taller than a live activity at the top; in the taskbar it
     // must not jump out of the height the taskbar is laid out for either.
@@ -273,6 +285,7 @@ public partial class NotchWindow : Window
         _pluginPages.Changed -= OnPluginPagesChanged;
         _pluginGlow.ActiveChanged -= OnPluginGlowActiveChanged;
         _pluginWidgets.Changed -= OnPluginWidgetsChanged;
+        _pluginPill.Changed -= OnPluginPillChanged;
         _shelf.Changed -= OnShelfChanged;
         ThemeManager.Changed -= OnThemeChanged;
         _mediaTimer.Stop();
@@ -383,6 +396,9 @@ public partial class NotchWindow : Window
         RefreshCalendar();
         ShowTimerPresets();
         ShowTerminalLaunchers();
+
+        ResetInfoStrip();
+        _animator.Tuning = MotionTuning.For(_settings.Motion);
 
         // Switching the pill's deadline back on, or a new threshold, publishes it afresh.
         _deadlineShown = null;
@@ -500,6 +516,7 @@ public partial class NotchWindow : Window
 
         NoteForegroundWindow();
         TickPluginClocks();
+        TickInfoStrip();
 
         // Not while the user is typing into the notch: then it is the foreground window, by their choice.
         // Nor in the middle of a drag out of it, which may well end on a fullscreen app.
@@ -813,6 +830,9 @@ public partial class NotchWindow : Window
             FillPill(activities[0], activities);
         }
 
+        // Then the info strip, around what the pill shows, and with it the pill's width.
+        ArrangeInfoStrip(mode, _pillActivity, CentreWidth(mode, _pillActivity));
+
         Shape shape = ShapeFor(mode);
         _animator.AnimateTo(shape.Width, shape.Height, shape.Radius);
 
@@ -828,18 +848,40 @@ public partial class NotchWindow : Window
         // No glow while expanded: the halo around the large panel would swallow clicks meant
         // for the windows next to it, including the click that closes the notch.
         bool glowing = mode is NotchMode.Compact or NotchMode.Peek && _settings.GlowEffects;
-        Activity? lit = glowing && activities[0].Tier != ActivityTier.Glance ? activities[0] : null;
+        Activity? lit = glowing && activities.Count > 0 && activities[0].Tier != ActivityTier.Glance ? activities[0] : null;
 
         // A plugin may also light the plain pill, which no activity does.
         _pluginGlowAllowed = mode is not NotchMode.Expanded && _settings.GlowEffects;
         _glow.Allow(_pluginGlowAllowed ? _pluginGlow : null);
-        _glow.Show(lit?.Glow, lit?.Id == MediaActivityPublisher.ActivityId && lit.Image is not null ? _artAccent : null);
+        // Music with album art glows in the art's colours: its overall accent, drifting into the accent of its right half.
+        bool artGlow = lit?.Id == MediaActivityPublisher.ActivityId && lit.Image is not null && _artAccent is not null;
+        Glow? shown = artGlow && lit!.Glow is { } media
+            ? media with { Accent = _artSecondAccent ?? _artAccent, Motion = GlowMotion.Drift, Period = 8 }
+            : lit?.Glow;
+        _glow.Show(shown, artGlow ? _artAccent : null);
 
-        bool pill = mode is NotchMode.Compact or NotchMode.Peek;
+        bool pill = mode is NotchMode.Compact or NotchMode.Peek || (mode is NotchMode.Idle && IdleShowsStrip);
         // The glance row changes as its items do, but it is one thing in the pill: it does not fade out and in for each.
-        string pillKey = !pill ? "" : activities[0].Tier == ActivityTier.Glance ? "glance" : activities[0].Id;
-        Fade(CompactLayer, CompactScale, pill, pillKey != _pillKey, FadeInDelay);
+        string pillKey = !pill ? "" : activities.Count == 0 ? "strip" : activities[0].Tier == ActivityTier.Glance ? "glance" : activities[0].Id;
+        // With the info strip showing before and after, only the activity in the middle changes: the strip stays put
+        // and the new activity makes its own entrance, rather than the whole pill blinking out and back.
+        bool hasStrip = pill && InfoLeft.Visibility == Visibility.Visible;
+        bool stripStays = hasStrip && _pillHadStrip;
+        _pillHadStrip = hasStrip;
+        Fade(CompactLayer, CompactScale, pill, pillKey != _pillKey && !stripStays, FadeInDelay);
+        if (pill && pillKey != _pillKey)
+        {
+            PlayPillEntrance(activities.Count > 0 ? activities[0] : null);
+        }
+
+        RunPillEffect(pill && activities.Count > 0 ? activities[0] : null);
+        bool opening = mode is NotchMode.Expanded && ExpandedLayer.Visibility != Visibility.Visible;
         Fade(ExpandedLayer, ExpandedScale, mode is NotchMode.Expanded, false, ExpandFadeInDelay);
+        if (opening)
+        {
+            RevealExpandedContent();
+        }
+
         _pillKey = pillKey;
         if (!pill)
         {
@@ -854,16 +896,24 @@ public partial class NotchWindow : Window
 
     private string _pillKey = "";
 
+    /// <summary>The info strip showed in the pill last time; see Refresh.</summary>
+    private bool _pillHadStrip;
+
     /// <summary>The layers last asked to show, so a fade-out that finishes late does not hide one that came back.</summary>
     private static readonly HashSet<UIElement> FadingIn = [];
 
     /// <summary>
-    /// Hides or shows a layer. Content leaves at once and comes in, from slightly smaller, once the island has
-    /// mostly reached its new size. <paramref name="again"/> fades content that is already showing out and back
-    /// in, for a new activity taking the pill.
+    /// Hides or shows a layer. Content leaves at once, shrinking a touch and going soft, and comes in, from slightly
+    /// smaller and out of focus, once the island has mostly reached its new size, so it is never squeezed by it.
+    /// <paramref name="again"/> fades content that is already showing out and back in, for a new activity taking the pill.
+    /// The motion style (Settings > Appearance) sets how long, how soft and how far.
     /// </summary>
-    private static void Fade(UIElement element, ScaleTransform scale, bool visible, bool again, TimeSpan delay)
+    private void Fade(UIElement element, ScaleTransform scale, bool visible, bool again, TimeSpan delay)
     {
+        MotionTuning tuning = _animator.Tuning;
+        TimeSpan Scaled(TimeSpan t) => TimeSpan.FromMilliseconds(t.TotalMilliseconds * tuning.FadeScale);
+        delay = Scaled(delay);
+        TimeSpan fade = Scaled(FadeDuration.TimeSpan);
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         if (!visible)
         {
@@ -874,16 +924,22 @@ public partial class NotchWindow : Window
 
             // Once faded out the layer is hidden: at opacity 0 it would still be drawn, and what is in it
             // (a scrolling title, the terminal's browser) would keep running. Hidden keeps its layout.
-            var leave = new DoubleAnimation(0, TimeSpan.FromMilliseconds(120)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn } };
+            TimeSpan out_ = Scaled(TimeSpan.FromMilliseconds(130));
+            var leave = new DoubleAnimation(0, out_) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn } };
             leave.Completed += (_, _) =>
             {
                 if (!FadingIn.Contains(element))
                 {
                     element.Visibility = Visibility.Hidden;
+                    element.Effect = null;
                 }
             };
             FadingIn.Remove(element);
             element.BeginAnimation(OpacityProperty, leave);
+            var shrink = new DoubleAnimation(0.96, out_) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn } };
+            scale.BeginAnimation(ScaleTransform.ScaleXProperty, shrink);
+            scale.BeginAnimation(ScaleTransform.ScaleYProperty, shrink);
+            Soften(element, tuning.ContentBlur, 0, out_, TimeSpan.Zero, clearAfter: false);
             return;
         }
 
@@ -900,15 +956,85 @@ public partial class NotchWindow : Window
             return;
         }
 
-        var opacity = new DoubleAnimationUsingKeyFrames { Duration = delay + FadeDuration.TimeSpan };
-        opacity.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(60))));
+        var opacity = new DoubleAnimationUsingKeyFrames { Duration = delay + fade };
+        opacity.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(Math.Min(60, delay.TotalMilliseconds)))));
         opacity.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(delay)));
-        opacity.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(delay + FadeDuration.TimeSpan), ease));
+        opacity.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(delay + fade), ease));
         element.BeginAnimation(OpacityProperty, opacity);
 
-        var grow = new DoubleAnimation(0.94, 1, FadeDuration) { BeginTime = delay, EasingFunction = ease };
+        var grow = new DoubleAnimation(0.92, 1, fade) { BeginTime = delay, EasingFunction = ease };
         scale.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
         scale.BeginAnimation(ScaleTransform.ScaleYProperty, grow);
+        Soften(element, tuning.ContentBlur, tuning.ContentBlur, fade, delay, clearAfter: true);
+    }
+
+    /// <summary>
+    /// Blurs a layer for the length of a fade: from <paramref name="from"/> to nothing as it comes in, or from nothing
+    /// to <paramref name="to"/> as it leaves. The effect is taken off afterwards; a layered window draws effects on
+    /// the processor, so it must not stay on.
+    /// </summary>
+    private static void Soften(UIElement element, double from, double to, TimeSpan duration, TimeSpan delay, bool clearAfter)
+    {
+        if (from <= 0 && to <= 0)
+        {
+            element.Effect = null;
+            return;
+        }
+
+        var blur = new System.Windows.Media.Effects.BlurEffect { RenderingBias = System.Windows.Media.Effects.RenderingBias.Performance, Radius = clearAfter ? from : 0 };
+        element.Effect = blur;
+        var animation = clearAfter
+            ? new DoubleAnimation(from, 0, duration) { BeginTime = delay, EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } }
+            : new DoubleAnimation(0, to, duration);
+        if (clearAfter)
+        {
+            animation.Completed += (_, _) =>
+            {
+                if (ReferenceEquals(element.Effect, blur))
+                {
+                    element.Effect = null;
+                }
+            };
+        }
+
+        blur.BeginAnimation(System.Windows.Media.Effects.BlurEffect.RadiusProperty, animation);
+    }
+
+    /// <summary>
+    /// As the notch opens, its tab row comes in with the island and what is under it follows a beat later, rising
+    /// into place, so the content reads as unfolding rather than appearing.
+    /// </summary>
+    private void RevealExpandedContent()
+    {
+        MotionTuning tuning = _animator.Tuning;
+        if (tuning.ContentRise <= 0)
+        {
+            return;
+        }
+
+        TimeSpan delay = TimeSpan.FromMilliseconds((ExpandFadeInDelay.TotalMilliseconds + 70) * tuning.FadeScale);
+        TimeSpan length = TimeSpan.FromMilliseconds(300 * tuning.FadeScale);
+        foreach (UIElement child in ExpandedLayer.Children)
+        {
+            if (System.Windows.Controls.Grid.GetRow(child) != 1 || child.Visibility != Visibility.Visible)
+            {
+                continue;
+            }
+
+            if (child.RenderTransform is not TranslateTransform rise || rise.IsFrozen)
+            {
+                rise = new TranslateTransform();
+                child.RenderTransform = rise;
+            }
+
+            var ease = new QuarticEase { EasingMode = EasingMode.EaseOut };
+            rise.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(tuning.ContentRise, 0, length) { BeginTime = delay, EasingFunction = ease, FillBehavior = FillBehavior.Stop });
+            var opacity = new DoubleAnimationUsingKeyFrames { Duration = delay + length, FillBehavior = FillBehavior.Stop };
+            opacity.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+            opacity.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(delay)));
+            opacity.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(delay + length), ease));
+            child.BeginAnimation(OpacityProperty, opacity);
+        }
     }
 
     /// <summary>

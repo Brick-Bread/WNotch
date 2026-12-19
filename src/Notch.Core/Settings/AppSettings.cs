@@ -235,6 +235,24 @@ public sealed class AppSettings
     /// <summary>Names of the apps whose notifications are shown. Empty means all of them.</summary>
     public List<string> MirroredApps { get; set; } = [];
 
+    /// <summary>How the notch moves as it opens, closes and changes size.</summary>
+    public Animation.MotionStyle Motion { get; set; } = Animation.MotionStyle.Smooth;
+
+    /// <summary>Show the info strip: segments such as the clock and weather beside the pill's activity, between dividers.</summary>
+    public bool PillInfoStrip { get; set; } = true;
+
+    /// <summary>The info strip's segments, in the order they are given room; see <see cref="Shell.PillInfo.Normalize"/>.</summary>
+    public List<Shell.PillSegmentSetting> PillSegments { get; set; } = Shell.PillInfo.Defaults();
+
+    /// <summary>How wide the closed pill may grow to fit its segments, in DIPs.</summary>
+    public int PillMaxWidth { get; set; } = Shell.PillInfo.DefaultMaxWidth;
+
+    /// <summary>The city for the pill's weather. Empty takes the city of the first Weather widget on Home.</summary>
+    public string PillWeatherCity { get; set; } = "";
+
+    /// <summary>The pill's weather in °F rather than °C.</summary>
+    public bool PillWeatherFahrenheit { get; set; }
+
     /// <summary>The activity ids the user has switched off.</summary>
     public IEnumerable<string> SuppressedActivityIds()
     {

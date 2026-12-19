@@ -241,7 +241,7 @@ public partial class App : Application
 
         // Before any window exists, so nothing is ever drawn without its colours.
         ThemeManager.Apply(settings);
-        var window = new NotchWindow(_activities, media, _terminal, pluginCards, _plugins.Pages, _plugins.ShellState, _plugins.Glow, _plugins.Widgets, shelf, settingsStore, settings, _agentBoard, entry => _agentTracker?.Focus(entry) ?? false, _plugins.Deadlines)
+        var window = new NotchWindow(_activities, media, _terminal, pluginCards, _plugins.Pages, _plugins.ShellState, _plugins.Glow, _plugins.Widgets, shelf, settingsStore, settings, _agentBoard, entry => _agentTracker?.Focus(entry) ?? false, _plugins.Deadlines, _plugins.Pill)
         {
             ShelfKeepsMissingFiles = demo,
         };

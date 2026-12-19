@@ -1,0 +1,88 @@
+using Notch.Core.Settings;
+using Notch.Core.Shell;
+
+namespace Notch.Core.Tests;
+
+public class PillInfoTests
+{
+    [Fact]
+    public void Defaults_switch_on_clock_weather_agents_battery_and_plugin_segments()
+    {
+        Assert.Equal(
+            [PillSegmentKind.Clock, PillSegmentKind.Weather, PillSegmentKind.Agents, PillSegmentKind.Battery, PillSegmentKind.Plugins],
+            PillInfo.Defaults().Where(s => s.Enabled).Select(s => s.Kind));
+        Assert.Equal(Enum.GetValues<PillSegmentKind>().Length, PillInfo.Defaults().Count);
+    }
+
+    [Fact]
+    public void Normalize_keeps_order_drops_repeats_and_appends_missing_kinds_switched_off()
+    {
+        List<PillSegmentSetting> result = PillInfo.Normalize(
+        [
+            new() { Kind = PillSegmentKind.Stats, Enabled = true },
+            new() { Kind = (PillSegmentKind)99, Enabled = true },
+            new() { Kind = PillSegmentKind.Clock, Enabled = false },
+            new() { Kind = PillSegmentKind.Stats, Enabled = false },
+        ]);
+
+        Assert.Equal(PillSegmentKind.Stats, result[0].Kind);
+        Assert.True(result[0].Enabled);
+        Assert.Equal(PillSegmentKind.Clock, result[1].Kind);
+        Assert.Equal(Enum.GetValues<PillSegmentKind>().Length, result.Count);
+        Assert.All(result.Skip(2), s => Assert.False(s.Enabled));
+    }
+
+    [Fact]
+    public void Normalize_of_nothing_lists_every_kind()
+    {
+        Assert.Equal(Enum.GetValues<PillSegmentKind>().Length, PillInfo.Normalize(null).Count);
+    }
+
+    [Fact]
+    public void Fit_without_an_activity_puts_everything_on_one_side()
+    {
+        PillLayout layout = PillInfo.Fit([50, 40, 30], centre: 0, divider: 21, sides: 28, maxWidth: 900);
+
+        Assert.Equal([0, 1, 2], layout.Left);
+        Assert.Empty(layout.Right);
+        Assert.Equal(28 + 50 + 40 + 30 + (2 * 21), layout.Width);
+    }
+
+    [Fact]
+    public void Fit_with_an_activity_splits_in_order_around_it()
+    {
+        PillLayout layout = PillInfo.Fit([50, 40, 30], centre: 300, divider: 21, sides: 28, maxWidth: 900);
+
+        Assert.Equal([0, 1], layout.Left);
+        Assert.Equal([2], layout.Right);
+        Assert.Equal(28 + 300 + 50 + 40 + 30 + (3 * 21), layout.Width);
+    }
+
+    [Fact]
+    public void Fit_drops_what_does_not_fit_but_keeps_narrower_later_segments()
+    {
+        PillLayout layout = PillInfo.Fit([100, 400, 60], centre: 300, divider: 20, sides: 20, maxWidth: 520);
+
+        Assert.Equal([0], layout.Left);
+        Assert.Equal([2], layout.Right);
+        Assert.True(layout.Width <= 520);
+    }
+
+    [Fact]
+    public void Old_settings_files_get_the_info_strip_on_with_defaults()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"notch-pill-{Guid.NewGuid():N}.json");
+        File.WriteAllText(path, "{ \"ShowMedia\": true }");
+        try
+        {
+            AppSettings settings = new SettingsStore(path).Load();
+            Assert.True(settings.PillInfoStrip);
+            Assert.Equal(PillInfo.DefaultMaxWidth, settings.PillMaxWidth);
+            Assert.Contains(settings.PillSegments, s => s is { Kind: PillSegmentKind.Clock, Enabled: true });
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+}

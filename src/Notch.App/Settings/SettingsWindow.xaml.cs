@@ -111,6 +111,16 @@ public partial class SettingsWindow : Window
         ShowPower.IsChecked = settings.ShowPower;
         ShowBluetooth.IsChecked = settings.ShowBluetooth;
         ShowCapsLock.IsChecked = settings.ShowCapsLock;
+        Motion.SelectedIndex = (int)settings.Motion;
+        PillInfoStrip.IsChecked = settings.PillInfoStrip;
+        _pillSegments = Notch.Core.Shell.PillInfo.Normalize(settings.PillSegments);
+        ShowPillSegments();
+        PillMaxWidth.Minimum = Notch.Core.Shell.PillInfo.MinMaxWidth;
+        PillMaxWidth.Maximum = Notch.Core.Shell.PillInfo.MaxMaxWidth;
+        PillMaxWidth.ValueChanged += (_, _) => PillMaxWidthText.Text = $"{PillMaxWidth.Value:0} px";
+        PillMaxWidth.Value = Notch.Core.Shell.PillInfo.ClampMaxWidth(settings.PillMaxWidth);
+        PillWeatherCity.Text = settings.PillWeatherCity;
+        PillWeatherFahrenheit.IsChecked = settings.PillWeatherFahrenheit;
         CalendarFeeds.Text = string.Join(Environment.NewLine, settings.CalendarFeeds);
         DeadlinesInPill.IsChecked = settings.DeadlinesInPill;
         DeadlineNearHours.Text = settings.DeadlineNearHours.ToString();
@@ -516,6 +526,12 @@ public partial class SettingsWindow : Window
         _settings.ShowPower = ShowPower.IsChecked == true;
         _settings.ShowBluetooth = ShowBluetooth.IsChecked == true;
         _settings.ShowCapsLock = ShowCapsLock.IsChecked == true;
+        _settings.Motion = (Notch.Core.Animation.MotionStyle)Math.Max(0, Motion.SelectedIndex);
+        _settings.PillInfoStrip = PillInfoStrip.IsChecked == true;
+        _settings.PillSegments = Notch.Core.Shell.PillInfo.Normalize(_pillSegments);
+        _settings.PillMaxWidth = Notch.Core.Shell.PillInfo.ClampMaxWidth((int)Math.Round(PillMaxWidth.Value));
+        _settings.PillWeatherCity = PillWeatherCity.Text.Trim();
+        _settings.PillWeatherFahrenheit = PillWeatherFahrenheit.IsChecked == true;
         _settings.DeadlinesInPill = DeadlinesInPill.IsChecked == true;
         _settings.DeadlineNearHours = int.TryParse(DeadlineNearHours.Text.Trim(), out int nearHours)
             && nearHours is >= Notch.Core.Deadlines.DeadlineTiming.MinNearHours and <= Notch.Core.Deadlines.DeadlineTiming.MaxNearHours

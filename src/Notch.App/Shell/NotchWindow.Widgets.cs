@@ -501,6 +501,7 @@ public partial class NotchWindow
         {
             // Off the UI thread: reading the GPU counters can take tens of milliseconds.
             SystemStats stats = await Task.Run(_stats.Sample);
+            _pillStats = stats;
 
             StatsCpu.Text = StatsFormat.Percent(stats.CpuUsage);
             StatsCpuChart.Push(stats.CpuUsage);

@@ -48,10 +48,18 @@
                 </Grid.RenderTransform>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Grid x:Name="CompactIcon" Width="20" Height="20" VerticalAlignment="Center">
+
+                <!-- The info strip: segments (clock, weather, battery, agents...) either side of the activity, between
+                     dividers; all of them on the left while there is no activity. Filled in NotchWindow.InfoStrip.cs. -->
+                <StackPanel x:Name="InfoLeft" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed" />
+                <StackPanel x:Name="InfoRight" Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed" />
+
+                <Grid x:Name="CompactIcon" Grid.Column="1" Width="20" Height="20" VerticalAlignment="Center">
                     <TextBlock x:Name="CompactGlyph" FontFamily="{DynamicResource IconFont}" FontSize="14.5"
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                     <Path x:Name="CompactLogo" Width="14" Height="14" Stretch="Uniform" Fill="{DynamicResource TextBrush}"
@@ -60,14 +68,14 @@
                     <Border x:Name="CompactArt" CornerRadius="10" Visibility="Collapsed" />
                 </Grid>
 
-                <shell:Marquee x:Name="CompactText" Grid.Column="1" Margin="9,0,10,0" VerticalAlignment="Center">
+                <shell:Marquee x:Name="CompactText" Grid.Column="2" Margin="9,0,10,0" VerticalAlignment="Center">
                     <TextBlock FontSize="12" FontWeight="SemiBold" TextOptions.TextFormattingMode="Display">
                         <Run x:Name="CompactTitle" /><Run x:Name="CompactSubtitle" FontWeight="Medium"
                              Foreground="{DynamicResource SecondaryTextBrush}" />
                     </TextBlock>
                 </shell:Marquee>
 
-                <StackPanel x:Name="CompactRight" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel x:Name="CompactRight" Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
                     <!-- The next deadline, beside whatever else the pill shows: how long is left, in its colour. -->
                     <Border x:Name="DeadlineChip" Height="17" CornerRadius="8.5" Padding="6,0,7,0" Margin="0,0,8,0"
                             VerticalAlignment="Center" Visibility="Collapsed">
@@ -101,8 +109,26 @@
                                FontSize="11.5" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
                 </StackPanel>
 
+                <!-- A plugin activity's own closed view (Activity.PillView), in place of the icon, text and state. -->
+                <Border x:Name="CompactCustom" Grid.Column="1" Grid.ColumnSpan="3" VerticalAlignment="Center" MaxHeight="26"
+                        ClipToBounds="True" Visibility="Collapsed" />
+
+                <!-- The Glint effect: a soft band of light that crosses the activity now and then. -->
+                <Rectangle x:Name="CompactSheen" Grid.Column="1" Grid.ColumnSpan="3" IsHitTestVisible="False" Visibility="Collapsed">
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                            <LinearGradientBrush.RelativeTransform>
+                                <TranslateTransform x:Name="CompactSheenShift" X="-1" />
+                            </LinearGradientBrush.RelativeTransform>
+                            <GradientStop Offset="0.3" Color="#00FFFFFF" />
+                            <GradientStop Offset="0.5" Color="#2EFFFFFF" />
+                            <GradientStop Offset="0.7" Color="#00FFFFFF" />
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+
                 <!-- Glance activities, from any plugin, side by side; filled in code. -->
-                <StackPanel x:Name="GlanceRow" Grid.ColumnSpan="3" Orientation="Horizontal" HorizontalAlignment="Center"
+                <StackPanel x:Name="GlanceRow" Grid.Column="1" Grid.ColumnSpan="3" Orientation="Horizontal" HorizontalAlignment="Center"
                             VerticalAlignment="Center" Visibility="Collapsed" />
             </Grid>
 
@@ -117,6 +143,10 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
+
+                <!-- A hairline under the tab row, so the header reads apart from what is under it. -->
+                <Border x:Name="HeaderRule" Height="1" VerticalAlignment="Bottom" Margin="2,0,2,-9" Opacity="0.1"
+                        Background="{DynamicResource TextBrush}" IsHitTestVisible="False" />
 
                 <!-- A row of icons; a plugin's page adds its title after them. -->
                 <StackPanel x:Name="TabStrip" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">

@@ -19,6 +19,9 @@ public partial class NotchWindow
     internal const int LoopFrameRate = 30;
 
     private bool _dotsRunning;
+
+    /// <summary>The accent of the album art's right half: the glow's second tone while music plays.</summary>
+    private GlowColor? _artSecondAccent;
     private bool _waveRunning;
 
     /// <summary>The activity the pill shows, which also decides how wide it is (<see cref="BaseShapeFor"/>).</summary>
@@ -30,6 +33,7 @@ public partial class NotchWindow
     private static double PillWidth(Activity? activity) => activity switch
     {
         null => 360,
+        { PillWidth: { } own } when double.IsFinite(own) => Math.Clamp(own, 120, 600),
         _ when IsMedia(activity) => 380,
         { AgentState: AgentState.NeedsInput } => 372,
         { AgentState: not null } => 292,
@@ -53,8 +57,15 @@ public partial class NotchWindow
         if (glance)
         {
             _deadlineChipShown = false;
+            CompactCustom.Visibility = Visibility.Collapsed;
             FillGlance(activities);
             StopPillAnimations();
+            return;
+        }
+
+        // A plugin's own closed view takes the place of the usual parts.
+        if (FillPillView(top))
+        {
             return;
         }
 
@@ -157,6 +168,7 @@ public partial class NotchWindow
             ImageSource? art = ImageLoader.Decode(top.Image, 64);
             CompactArt.Background = ImageLoader.ToCoverBrush(art);
             _artAccent = ImageLoader.AccentOf(art);
+            _artSecondAccent = ImageLoader.AccentOfHalf(art, right: true);
         }
 
         // Left: album art when there is some, else the agent's logo, else the glyph.

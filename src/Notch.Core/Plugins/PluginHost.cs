@@ -22,6 +22,7 @@ internal sealed class PluginHost : IPluginHost
     private readonly ScopedPalette _palette;
     private readonly ScopedHotkeys _hotkeys;
     private readonly ScopedDeadlines _deadlines;
+    private readonly ScopedPill _pill;
 
     public PluginHost(
         PluginManifest manifest,
@@ -39,7 +40,8 @@ internal sealed class PluginHost : IPluginHost
         PluginWidgetBoard? widgets = null,
         PluginPaletteBoard? palette = null,
         PluginHotkeyBoard? hotkeys = null,
-        Deadlines.DeadlineBoard? deadlines = null)
+        Deadlines.DeadlineBoard? deadlines = null,
+        PluginPillBoard? pill = null)
     {
         Manifest = manifest;
         PluginDirectory = pluginDirectory;
@@ -59,6 +61,7 @@ internal sealed class PluginHost : IPluginHost
         Palette = _palette = new ScopedPalette(manifest.Id, manifest.Name, palette ?? new PluginPaletteBoard(), scopedLog);
         Hotkeys = _hotkeys = new ScopedHotkeys(manifest.Id, hotkeys ?? new PluginHotkeyBoard(), scopedLog);
         Deadlines = _deadlines = new ScopedDeadlines(manifest.Id, deadlines ?? new Deadlines.DeadlineBoard(), scopedLog);
+        Pill = _pill = new ScopedPill(manifest.Id, pill ?? new PluginPillBoard(), scopedLog);
         Settings = SettingsStore = new PluginSettingsStore(Path.Combine(dataDirectory, "settings.json"));
     }
 
@@ -93,6 +96,8 @@ internal sealed class PluginHost : IPluginHost
 
     public IPluginGlow Glow { get; }
 
+    public IPluginPill Pill { get; }
+
     public IPluginAudio Audio { get; }
 
     public IPluginShell Shell { get; }
@@ -115,6 +120,7 @@ internal sealed class PluginHost : IPluginHost
         _palette.Close();
         _hotkeys.Close();
         _deadlines.Close();
+        _pill.Close();
         _pages.Close();
         _themes.Close();
         _glow.Close();
@@ -144,6 +150,36 @@ internal sealed class PluginHost : IPluginHost
         },
         _ => block,
     };
+
+    private sealed class ScopedPill(string pluginId, PluginPillBoard board, ScopedLog log) : IPluginPill
+    {
+        private volatile bool _closed;
+
+        public void SetSegment(PluginPillSegment segment)
+        {
+            ArgumentNullException.ThrowIfNull(segment);
+            ArgumentException.ThrowIfNullOrWhiteSpace(segment.Id);
+            if (_closed)
+            {
+                return;
+            }
+
+            if (!board.Set(pluginId, segment))
+            {
+                log.Warn($"A pill segment was not shown: the plugin already has {PluginPillBoard.MaxPerPlugin}.");
+            }
+        }
+
+        public bool RemoveSegment(string id) => board.Remove(pluginId, id);
+
+        public void Clear() => board.Clear(pluginId);
+
+        public void Close()
+        {
+            _closed = true;
+            board.Clear(pluginId);
+        }
+    }
 
     private sealed class ScopedActivities(string pluginId, ActivityManager manager) : IPluginActivities
     {
