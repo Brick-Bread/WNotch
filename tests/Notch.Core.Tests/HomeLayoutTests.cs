@@ -13,13 +13,64 @@ public class HomeLayoutTests
         [.. rows.Select(r => r.Select(w => w.Kind).ToArray())];
 
     [Fact]
-    public void Default_layout_has_deadlines_under_the_agents()
+    public void Default_layout_puts_media_large_beside_the_timer_and_calendar()
     {
-        IReadOnlyList<IReadOnlyList<HomeWidget>> rows = HomeLayout.Rows(HomeLayout.Default());
+        IReadOnlyList<HomeTile> tiles = HomeLayout.Place(HomeLayout.Default());
 
         Assert.Equal(
-            [[WidgetKinds.Media], [WidgetKinds.Agents], [WidgetKinds.Deadlines], [WidgetKinds.Timer, WidgetKinds.Calendar]],
-            Kinds(rows));
+            [
+                (WidgetKinds.Media, 0, 0, 2, 2),
+                (WidgetKinds.Timer, 0, 2, 2, 1),
+                (WidgetKinds.Calendar, 1, 2, 2, 1),
+                (WidgetKinds.Agents, 2, 0, 2, 1),
+                (WidgetKinds.Deadlines, 2, 2, 2, 1),
+            ],
+            tiles.Select(t => (t.Widget.Kind, t.Row, t.Column, t.Columns, t.Rows)));
+    }
+
+    [Fact]
+    public void Older_settings_keep_their_look_on_the_grid()
+    {
+        HomeWidget full = Widget(WidgetKinds.Media, WidgetWidth.Full);
+        HomeWidget half = Widget(WidgetKinds.Timer, WidgetWidth.Half);
+
+        Assert.Equal(WidgetSize.Wide, full.TileSize);
+        Assert.Equal(WidgetSize.Medium, half.TileSize);
+
+        half.SetSize(WidgetSize.Wide);
+        Assert.Equal(WidgetWidth.Full, half.Width);
+    }
+
+    [Fact]
+    public void Small_tiles_fill_the_gaps_larger_ones_leave()
+    {
+        HomeWidget Sized(WidgetSize size)
+        {
+            HomeWidget widget = Widget(WidgetKinds.Note, WidgetWidth.Half);
+            widget.SetSize(size);
+            return widget;
+        }
+
+        IReadOnlyList<HomeTile> tiles = HomeLayout.Place([Sized(WidgetSize.Large), Sized(WidgetSize.Wide), Sized(WidgetSize.Small), Sized(WidgetSize.Small), Sized(WidgetSize.Tall)]);
+
+        Assert.Equal(
+            [(0, 0), (2, 0), (0, 2), (0, 3), (3, 0)],
+            tiles.Select(t => (t.Row, t.Column)));
+    }
+
+    [Fact]
+    public void Sizes_step_round_in_order()
+    {
+        WidgetSize size = WidgetSize.Small;
+        var seen = new List<WidgetSize>();
+        for (int i = 0; i < 5; i++)
+        {
+            seen.Add(size);
+            size = HomeLayout.NextSize(size);
+        }
+
+        Assert.Equal(WidgetSize.Small, size);
+        Assert.Equal(Enum.GetValues<WidgetSize>().Length, seen.Distinct().Count());
     }
 
     [Fact]
@@ -91,7 +142,7 @@ public class HomeLayoutTests
         string timer = widgets.Single(w => w.Kind == WidgetKinds.Timer).Id;
 
         Assert.True(HomeLayout.Move(widgets, timer, 0));
-        Assert.Equal([WidgetKinds.Timer, WidgetKinds.Media, WidgetKinds.Agents, WidgetKinds.Deadlines, WidgetKinds.Calendar], widgets.Select(w => w.Kind));
+        Assert.Equal([WidgetKinds.Timer, WidgetKinds.Media, WidgetKinds.Calendar, WidgetKinds.Agents, WidgetKinds.Deadlines], widgets.Select(w => w.Kind));
         Assert.False(HomeLayout.Move(widgets, timer, 0));
         Assert.True(HomeLayout.Move(widgets, timer, 99));
         Assert.Equal(WidgetKinds.Timer, widgets[^1].Kind);

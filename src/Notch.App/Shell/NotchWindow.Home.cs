@@ -76,7 +76,7 @@ public partial class NotchWindow
     /// <summary>The open island's height on the Home tab: its content measured at the width it has, plus the margins, up to the most it may grow to.</summary>
     private double HomeHeight()
     {
-        const double width = 640 - 36;
+        double width = OpenWidth - 36;
 
         // A widget that changed (a row added, an item ticked) has only marked itself for measuring; its parents
         // learn of it in the next layout pass. Run that first, or the measure below would give the old height.
@@ -116,32 +116,51 @@ public partial class NotchWindow
 
         HomeRows.Children.Clear();
 
-        IReadOnlyList<IReadOnlyList<HomeWidget>> rows = HomeLayout.Rows(HomeWidgets, w => _homeEditing || IsHomeWidgetShown(ViewFor(w)));
-        foreach (IReadOnlyList<HomeWidget> widgets in rows)
+        // One grid of tiles, four columns wide, with gaps between them as columns and rows of their own. A row is as tall
+        // as what is in it; a tile two rows tall shares its height out between them.
+        IReadOnlyList<HomeTile> tiles = HomeLayout.Place(HomeWidgets, w => _homeEditing || IsHomeWidgetShown(ViewFor(w)));
+        if (tiles.Count > 0)
         {
-            var row = new Grid { Margin = new Thickness(0, HomeRows.Children.Count == 0 ? 0 : HomeRowGap, 0, 0) };
-            if (widgets[0].Width == WidgetWidth.Half)
+            var grid = new Grid();
+            for (int c = 0; c < HomeLayout.Columns; c++)
             {
-                row.ColumnDefinitions.Add(new ColumnDefinition());
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(HomeRowGap) });
-                row.ColumnDefinitions.Add(new ColumnDefinition());
+                if (c > 0)
+                {
+                    grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(HomeRowGap) });
+                }
+
+                grid.ColumnDefinitions.Add(new ColumnDefinition());
             }
 
-            for (int i = 0; i < widgets.Count; i++)
+            int rowCount = tiles.Max(t => t.Row + t.Rows);
+            for (int r = 0; r < rowCount; r++)
             {
-                HomeView view = ViewFor(widgets[i]);
+                if (r > 0)
+                {
+                    grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(HomeRowGap) });
+                }
+
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            }
+
+            foreach (HomeTile tile in tiles)
+            {
+                HomeView view = ViewFor(tile.Widget);
                 view.UpdateChrome(_homeEditing);
-                Grid.SetColumn(view.Host, i * 2);
-                row.Children.Add(view.Host);
+                Grid.SetColumn(view.Host, tile.Column * 2);
+                Grid.SetColumnSpan(view.Host, (tile.Columns * 2) - 1);
+                Grid.SetRow(view.Host, tile.Row * 2);
+                Grid.SetRowSpan(view.Host, (tile.Rows * 2) - 1);
+                grid.Children.Add(view.Host);
             }
 
-            HomeRows.Children.Add(row);
+            HomeRows.Children.Add(grid);
         }
 
         _homeShown = ShownSignature();
-        HomeEmpty.Visibility = rows.Count == 0 && !_homeEditing ? Visibility.Visible : Visibility.Collapsed;
+        HomeEmpty.Visibility = tiles.Count == 0 && !_homeEditing ? Visibility.Visible : Visibility.Collapsed;
         HomeEditBar.Visibility = _homeEditing ? Visibility.Visible : Visibility.Collapsed;
-        HomeEditBar.Margin = new Thickness(0, rows.Count == 0 ? 0 : HomeRowGap, 0, 0);
+        HomeEditBar.Margin = new Thickness(0, tiles.Count == 0 ? 0 : HomeRowGap, 0, 0);
         UpdateStatsTimer();
         Refresh();
     }
@@ -295,9 +314,10 @@ public partial class NotchWindow
         LayoutHome();
     }
 
+    /// <summary>Steps the widget's tile to the next size: small, medium, large, tall, wide.</summary>
     private void ToggleHomeWidth(HomeWidget widget)
     {
-        widget.Width = widget.Width == WidgetWidth.Full ? WidgetWidth.Half : WidgetWidth.Full;
+        widget.SetSize(HomeLayout.NextSize(widget.TileSize));
         SaveHome();
         LayoutHome();
     }
@@ -357,7 +377,8 @@ public partial class NotchWindow
                 continue;
             }
 
-            bool sideBySide = row.ColumnDefinitions.Count > 0;
+            // Beside a narrow tile the dragged one goes before or after it by left and right; beside a wide one, by top and bottom.
+            bool sideBySide = bounds.Width < row.ActualWidth * 0.75;
             bool after = sideBySide ? point.X > bounds.Left + (bounds.Width / 2) : point.Y > bounds.Top + (bounds.Height / 2);
             int from = HomeWidgets.IndexOf(drag.View.Widget);
             int to = HomeWidgets.IndexOf(target.Widget) + (after ? 1 : 0);
@@ -866,8 +887,8 @@ public partial class NotchWindow
             _chromeNote.Text = empty && Widget.HideWhenEmpty && Type.CanBeEmpty ? "Hidden while empty" : "";
             _chromeNote.Visibility = _chromeNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             _chrome.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
-            _widthButton.Content = Widget.Width == WidgetWidth.Full ? "" : "";
-            _widthButton.ToolTip = Widget.Width == WidgetWidth.Full ? "Make half width" : "Make full width";
+            _widthButton.Content = "\uE740";
+            _widthButton.ToolTip = $"Size: {Widget.TileSize} (click for {HomeLayout.NextSize(Widget.TileSize)})";
         }
 
         private static Button ChromeButton(Button button, string glyph, Action click, string? tip = null)
