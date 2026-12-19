@@ -10,9 +10,10 @@ using Notch.Platform.Media;
 namespace Notch.App.Shell;
 
 /// <summary>
-/// Animates the light around the notch. Two layers sit behind the island, reaching just past
-/// its edge (<see cref="Spread"/>), so a thin lit rim and their blurred shadows show: a wide
-/// soft halo and a tight bright core. Runs on a timer only while lit, and only redraws when the light changed.
+/// Animates the light around the notch, in layers, softest first: a blurred bloom that carries the colours along the
+/// pill (two tones, a patch of light gliding along it), then a wide halo and a tight core, and a crisp lit rim where
+/// the island's edge meets them. The halo and core sit behind the island, reaching just past its edge
+/// (<see cref="Spread"/>). Runs on a timer only while lit, and only redraws when the light changed.
 /// </summary>
 internal sealed class GlowController : IDisposable
 {
@@ -28,6 +29,10 @@ internal sealed class GlowController : IDisposable
 
     private const double SpectrumPad = 9;
 
+    // The bloom: how many colour stops it has along the pill, and how strong it is beside the halo and core.
+    private const int BloomStops = 12;
+    private const double BloomStrength = 0.6;
+
     // A soft glow looks the same at 30 fps, and every frame redraws the whole transparent window. A timer rather
     // than CompositionTarget.Rendering: subscribing to that keeps WPF rendering at the display's full rate.
     private static readonly TimeSpan FrameInterval = TimeSpan.FromMilliseconds(33);
@@ -42,10 +47,20 @@ internal sealed class GlowController : IDisposable
     private readonly LinearGradientBrush _spectrumBrush = new() { StartPoint = new Point(0, 0.5), EndPoint = new Point(1, 0.5) };
     private readonly DropShadowEffect _haloShadow = CreateShadow(HaloBlur);
     private readonly DropShadowEffect _coreShadow = CreateShadow(CoreBlur);
-    private readonly SolidColorBrush _rim = new(Colors.Transparent);
+    private readonly LinearGradientBrush _rim = new() { StartPoint = new Point(0, 0.5), EndPoint = new Point(1, 0.5) };
     private readonly Lazy<AudioLevelMeter> _meter = new(() => new AudioLevelMeter());
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Render) { Interval = FrameInterval };
     private (Color Color, int Opacity, int Core, double Reach) _drawn = (Colors.Transparent, -1, -1, 0);
+    private int _bloomDrawn = -1;
+
+    /// <summary>The second colour as it is drawn: eased towards the glow's accent, or its own colour when it has none.</summary>
+    private GlowColor _accent;
+
+    /// <summary>How much of the glow's motion shows, 0..1, eased so the light settles or starts moving softly.</summary>
+    private double _motionMix;
+
+    /// <summary>The last glow that was lit, kept so its shape and colours stay while it fades out.</summary>
+    private Glow? _shapeGlow;
 
     private Glow? _glow;
     private GlowColor _targetColor;
@@ -73,6 +88,12 @@ internal sealed class GlowController : IDisposable
         _spectrum = spectrum;
         _spectrum.Background = _spectrumBrush;
         _spectrum.Effect = _spectrumBlur;
+        for (int i = 0; i < BloomStops; i++)
+        {
+            double offset = (double)i / (BloomStops - 1);
+            _rim.GradientStops.Add(new GradientStop(Colors.Transparent, offset));
+        }
+
         _halo.Background = _rim;
         _core.Background = _rim;
         _halo.Effect = _haloShadow;
@@ -102,9 +123,12 @@ internal sealed class GlowController : IDisposable
         if (glow is not null)
         {
             _targetColor = glow.Color;
+            _shapeGlow = glow;
             if (wasDark)
             {
                 _color = glow.Color;
+                _accent = glow.Accent ?? glow.Color;
+                _motionMix = glow.Motion == GlowMotion.None ? 0 : 1;
             }
         }
 
@@ -164,6 +188,7 @@ internal sealed class GlowController : IDisposable
         _running = true;
         _lastFrame = null;
         _drawn = (Colors.Transparent, -1, -1, 0);
+        _bloomDrawn = -1;
         SetVisible(true);
         _timer.Start();
     }
@@ -209,11 +234,17 @@ internal sealed class GlowController : IDisposable
             target = glow.IntensityAt((now - _startedAt).TotalSeconds, _audioLevel);
         }
 
-        // Ease towards the target so pattern changes and fade-outs never jump.
+        // Ease towards the target so pattern changes and fade-outs never jump: quick to light, slower to let go, and
+        // the colours, the second tone and the motion blend over rather than switching.
         if (frame is null)
         {
-            _intensity += (target - _intensity) * Math.Min(1, dt * 14);
-            _color = _color.Lerp(_targetColor, Math.Min(1, dt * 6));
+            double rate = target > _intensity ? 12 : 5;
+            _intensity += (target - _intensity) * Math.Min(1, dt * rate);
+            _color = _color.Lerp(_targetColor, Math.Min(1, dt * 4));
+            GlowColor accentTarget = _glow is { } shown ? shown.Accent ?? shown.Color : _accent;
+            _accent = _accent.Lerp(accentTarget, Math.Min(1, dt * 4));
+            double motionTarget = _glow is { Motion: not GlowMotion.None } ? 1 : _glow is null ? _motionMix : 0;
+            _motionMix += (motionTarget - _motionMix) * Math.Min(1, dt * 3);
         }
 
         // Opacity tops out at 1, so brightness beyond that is spent on a wider halo.
@@ -228,12 +259,18 @@ internal sealed class GlowController : IDisposable
             opacity = 0;
             level = 0;
         }
+        else if (frame is null && level > 0.002)
+        {
+            DrawBloom(level, reach, (now - _startedAt).TotalSeconds);
+        }
         else
         {
             _spectrum.Visibility = Visibility.Collapsed;
         }
 
-        var color = Color.FromRgb(_color.R, _color.G, _color.B);
+        // The halo and core take the colour half way along the pill: one colour for a plain glow, the blend of two tones.
+        GlowColor middle = frame is null ? _color.Lerp(_accent, 0.5) : _color;
+        var color = Color.FromRgb(middle.R, middle.G, middle.B);
         int opacitySteps = (int)Math.Round(opacity / OpacityStep);
         int coreSteps = (int)Math.Round(Math.Min(1, level * 1.1) / OpacityStep);
         if ((color, opacitySteps, coreSteps, reach) != _drawn)
@@ -246,7 +283,16 @@ internal sealed class GlowController : IDisposable
             _coreShadow.Color = color;
             _coreShadow.Opacity = coreSteps * OpacityStep;
             _coreShadow.BlurRadius = CoreBlur * reach;
-            _rim.Color = Color.FromArgb((byte)(255 * shown), color.R, color.G, color.B);
+            if (frame is not null || _shapeGlow is null)
+            {
+                foreach (GradientStop stop in _rim.GradientStops)
+                {
+                    stop.Color = Color.FromArgb((byte)(255 * shown), color.R, color.G, color.B);
+                }
+
+                // The bloom paints the rim afresh when the activity's glow comes back.
+                _bloomDrawn = -1;
+            }
         }
 
         if (_glow is null && frame is null && _intensity < 0.001)
@@ -254,6 +300,63 @@ internal sealed class GlowController : IDisposable
             _intensity = 0;
             Stop();
         }
+    }
+
+    /// <summary>
+    /// Paints the light along the pill: the bloom behind everything, blurred soft, and the crisp rim, both from the same
+    /// colours and brightnesses, so two tones and moving light show at the edge and in the glow around it.
+    /// </summary>
+    private void DrawBloom(double level, double reach, double seconds)
+    {
+        Glow? shape = _shapeGlow;
+        GradientStopCollection stops = _spectrumBrush.GradientStops;
+        if (stops.Count != BloomStops)
+        {
+            stops.Clear();
+            for (int i = 0; i < BloomStops; i++)
+            {
+                stops.Add(new GradientStop(Colors.Transparent, (double)i / (BloomStops - 1)));
+            }
+        }
+
+        double rimLevel = Math.Min(1, level);
+        int signature = 17;
+        Span<(GlowColor Color, double Bloom, double Rim)> points = stackalloc (GlowColor, double, double)[BloomStops];
+        for (int i = 0; i < BloomStops; i++)
+        {
+            double position = (double)i / (BloomStops - 1);
+            double lift = shape is null ? 1 : 1 + (_motionMix * (shape.ShapeAt(position, seconds) - 1));
+            // Drift trades the two tones' places slowly; otherwise the first is on the left and the second on the right.
+            double mix = position;
+            if (shape is { Motion: GlowMotion.Drift })
+            {
+                double phase = (seconds % shape.MotionPeriod) / shape.MotionPeriod;
+                double drift = 0.5 + (0.5 * Math.Sin((2 * Math.PI * phase) + (Math.PI * (position - 0.5))));
+                mix = position + (_motionMix * (drift - position));
+            }
+
+            GlowColor at = _color.Lerp(_accent, mix);
+            double bloom = Math.Clamp(level * BloomStrength * lift, 0, 1);
+            double rim = Math.Clamp(rimLevel * lift, 0, 1);
+            points[i] = (at, bloom, rim);
+            signature = HashCode.Combine(signature, at, (int)(bloom / OpacityStep), (int)(rim / OpacityStep));
+        }
+
+        signature = HashCode.Combine(signature, reach);
+        if (signature != _bloomDrawn)
+        {
+            _bloomDrawn = signature;
+            for (int i = 0; i < BloomStops; i++)
+            {
+                (GlowColor at, double bloom, double rim) = points[i];
+                stops[i].Color = Color.FromArgb((byte)(255 * bloom), at.R, at.G, at.B);
+                _rim.GradientStops[i].Color = Color.FromArgb((byte)(255 * rim), at.R, at.G, at.B);
+            }
+
+            _spectrumBlur.Radius = SpectrumPad * 1.8 * reach;
+        }
+
+        _spectrum.Visibility = Visibility.Visible;
     }
 
     /// <summary>Paints the segments as a gradient from the left of the pill to the right, which the blur softens into light.</summary>

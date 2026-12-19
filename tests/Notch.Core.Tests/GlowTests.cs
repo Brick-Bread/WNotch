@@ -75,7 +75,8 @@ public class GlowTests
         Glow done = AgentActivities.For("s", "Claude", "g", AgentState.Done)!.Glow!;
 
         Assert.Equal(GlowPattern.Breathe, working.Pattern);
-        Assert.Equal(GlowPattern.Pulse, waiting.Pattern);
+        Assert.Equal(GlowPattern.Heartbeat, waiting.Pattern);
+        Assert.Equal(GlowMotion.Shimmer, working.Motion);
         Assert.Equal(GlowColor.Green, done.Color);
         Assert.NotEqual(working.Color, waiting.Color);
     }
@@ -137,5 +138,58 @@ public class GlowTests
         GlowColor deep = GlowColor.Yellow.OnLight();
 
         Assert.True(deep.R < GlowColor.Yellow.R && deep.G < GlowColor.Yellow.G && deep.B < GlowColor.Yellow.B);
+    }
+}
+
+public class GlowMotionTests
+{
+    [Fact]
+    public void Without_motion_the_light_is_even()
+    {
+        var glow = new Glow(GlowColor.Blue, GlowPattern.Steady);
+        Assert.Equal(1, glow.ShapeAt(0, 1.3));
+        Assert.Equal(1, glow.ShapeAt(0.7, 4));
+        Assert.False(glow.IsAnimated);
+    }
+
+    [Fact]
+    public void A_shimmer_moves_its_bright_patch_along_the_pill()
+    {
+        var glow = new Glow(GlowColor.Blue, GlowPattern.Steady) { Motion = GlowMotion.Shimmer, Period = 4 };
+        Assert.True(glow.IsAnimated);
+
+        // At the start the patch is at the left end; half way through the period, at the right.
+        Assert.True(glow.ShapeAt(0, 0) > glow.ShapeAt(1, 0));
+        Assert.True(glow.ShapeAt(1, 2) > glow.ShapeAt(0, 2));
+    }
+
+    [Fact]
+    public void Two_tones_blend_from_left_to_right()
+    {
+        var glow = new Glow(GlowColor.Red, GlowPattern.Steady) { Accent = GlowColor.Blue };
+        Assert.Equal(GlowColor.Red, glow.ColorAt(0, 0));
+        Assert.Equal(GlowColor.Blue, glow.ColorAt(1, 0));
+        Assert.Equal(GlowColor.Red.Lerp(GlowColor.Blue, 0.5), glow.ColorAt(0.5, 0));
+    }
+
+    [Fact]
+    public void A_custom_curve_passes_through_its_keyframes_and_loops()
+    {
+        var glow = new Glow(GlowColor.Blue, GlowPattern.Custom) { Keyframes = [0.2, 1, 0.5, 0], Period = 4 };
+        Assert.Equal(0.2, glow.IntensityAt(0), precision: 6);
+        Assert.Equal(1, glow.IntensityAt(1), precision: 6);
+        Assert.Equal(0.5, glow.IntensityAt(2), precision: 6);
+        Assert.Equal(glow.IntensityAt(0.5), glow.IntensityAt(4.5), precision: 6);
+    }
+
+    [Fact]
+    public void A_heartbeat_beats_twice_then_rests()
+    {
+        var glow = new Glow(GlowColor.Red, GlowPattern.Heartbeat);
+        double first = glow.IntensityAt(0.15);
+        double second = glow.IntensityAt(0.42);
+        double rest = glow.IntensityAt(1.0);
+        Assert.True(first > second);
+        Assert.True(second > rest);
     }
 }

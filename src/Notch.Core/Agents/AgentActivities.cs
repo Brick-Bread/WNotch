@@ -19,9 +19,10 @@ public static class AgentActivities
         string title = string.IsNullOrEmpty(folderName) ? displayName : $"{displayName} · {folderName}";
         return state switch
         {
-            AgentState.Working => Make(ActivityTier.Ongoing, "Working", new Glow(GlowColor.Cyan, GlowPattern.Breathe, 0.8)),
-            AgentState.NeedsInput => Make(ActivityTier.Attention, "Needs input", new Glow(GlowColor.Amber, GlowPattern.Pulse)),
-            AgentState.Done => Make(ActivityTier.Attention, "Done", new Glow(GlowColor.Green, GlowPattern.Steady, 0.8)),
+            // Working: light glides along the pill, cyan into blue. Waiting: a heartbeat, amber into orange. Done: a calm green.
+            AgentState.Working => Make(ActivityTier.Ongoing, "Working", new Glow(GlowColor.Cyan, GlowPattern.Breathe, 0.8) { Accent = GlowColor.Blue, Motion = GlowMotion.Shimmer }),
+            AgentState.NeedsInput => Make(ActivityTier.Attention, "Needs input", new Glow(GlowColor.Amber, GlowPattern.Heartbeat) { Accent = GlowColor.Orange }),
+            AgentState.Done => Make(ActivityTier.Attention, "Done", new Glow(GlowColor.Green, GlowPattern.Steady, 0.8) { Accent = new GlowColor(0x2E, 0xD8, 0xB8) }),
             _ => null,
         };
 
