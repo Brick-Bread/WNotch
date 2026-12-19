@@ -1,7 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <!-- WPF for the reminder's own closed view in the pill (BreakPillView). -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
     <!-- Builds a self-describing plugin folder: a .deps.json, and any NuGet dependencies copied next to the dll. -->
     <EnableDynamicLoading>true</EnableDynamicLoading>
   </PropertyGroup>

@@ -7,7 +7,8 @@ namespace BreakReminder;
 /// <summary>
 /// The sample plugin from docs/plugins.md. It shows a card counting down to the next break and,
 /// when the time is up, an activity in the pill until the card is clicked. It also offers the same
-/// countdown as a widget for the Home tab.
+/// countdown as a widget for the Home tab, and as a segment in the pill's info strip. The reminder
+/// draws its own closed view (<see cref="BreakPillView"/>), bounces in and floats, with a two-tone glow.
 /// </summary>
 public sealed class BreakReminderPlugin : INotchPlugin
 {
@@ -15,6 +16,10 @@ public sealed class BreakReminderPlugin : INotchPlugin
     private const string IntervalKey = "intervalMinutes";
     private const string WidgetTypeId = "next-break";
     private const string LabelKey = "label";
+    private const string SegmentId = "next-break";
+
+    // Made once and kept: Notch builds the view again only when the function changes.
+    private readonly Func<object> _pillView = () => new BreakPillView();
 
     private readonly Lock _gate = new();
     private IPluginHost? _host;
@@ -106,6 +111,18 @@ public sealed class BreakReminderPlugin : INotchPlugin
             });
         }
 
+        // The countdown beside whatever the pill shows, in the info strip (API 12).
+        host.Pill.SetSegment(new PluginPillSegment
+        {
+            Id = SegmentId,
+            Glyph = "\uEC32",
+            Text = due ? "Break" : $"{Math.Ceiling(left.TotalMinutes)}m",
+            Progress = Math.Clamp(elapsed / _interval, 0, 1),
+            Color = due ? GlowColor.Violet : null,
+            TintText = due,
+            ToolTip = due ? "Time for a break" : "Until your next break",
+        });
+
         if (due && !_reminded)
         {
             _reminded = true;
@@ -116,7 +133,15 @@ public sealed class BreakReminderPlugin : INotchPlugin
                 Title = "Take a break",
                 Detail = $"{_interval.TotalMinutes:0} min",
                 Glyph = "",
-                Glow = new Glow(GlowColor.Violet, GlowPattern.Pulse),
+
+                // Its own closed view, which bounces in and then floats (API 12).
+                PillView = _pillView,
+                PillWidth = 300,
+                PillEntrance = PillEntrance.Bounce,
+                PillEffect = PillEffect.Float,
+
+                // A heartbeat in violet and cyan, with a band of light sweeping across (API 12).
+                Glow = new Glow(GlowColor.Violet, GlowPattern.Heartbeat) { Accent = GlowColor.Cyan, Motion = GlowMotion.Sweep },
             });
         }
     }

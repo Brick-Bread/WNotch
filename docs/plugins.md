@@ -181,7 +181,7 @@ Notch reads the manifest to list a plugin in Settings before running any of its 
 | `id` | yes | Unique, permanent identifier. Lowercase letters and digits in groups separated by `.` or `-`, at most 64 characters, e.g. `yourname.build-status`. Prefix it with your name to avoid clashes. It names the plugin's data folder, so changing it loses the plugin's settings. |
 | `name` | yes | Shown in Settings. |
 | `assembly` | yes | File name of the plugin's `.dll`, in the same folder. No paths. |
-| `apiVersion` | yes | The plugin API version the plugin was written for. Currently `11`. See [Compatibility](#compatibility). |
+| `apiVersion` | yes | The plugin API version the plugin was written for. Currently `12`. See [Compatibility](#compatibility). |
 | `version` | no | The plugin's own version, shown in Settings. |
 | `author` | no | Shown in the plugin's tooltip in Settings. |
 | `description` | no | Shown in the plugin's tooltip in Settings. |
@@ -271,6 +271,10 @@ host.Activities.Remove("build");
 | `CountingFrom` | A moment, such as when a stopwatch started. Notch shows the time since then, such as "1:23:45", and keeps it ticking in place of `Detail`, so a running clock needs no update each second. To pause it, publish again with the stopped time as `Detail` and no clock. Also on `PluginCard` and `PluginStat`, in place of `Value`. API 9. |
 | `Order` | `Glance` only: its place in the glance row, lower first; equal orders stand in the order of their ids. API 10. |
 | `OpensPage` | The `Id` of one of your pages. Clicking the pill while this activity shows opens that page instead of Home (also when the pointer has just opened the notch on its way to the click). API 9. |
+| `PillView` | Your own closed view: a function returning a WPF `FrameworkElement`, drawn in the middle of the closed pill in place of the glyph, title and detail. See [Custom closed views](#custom-closed-views). API 12. |
+| `PillWidth` | How wide the pill is while it shows this activity, in DIPs, ends included (120 to 600). Null for Notch's usual width. API 12. |
+| `PillEntrance` | How the activity comes into the pill: `Fade`, `Slide`, `Pop`, `Bounce` or `Blur`. `Default` lets Notch choose. API 12. |
+| `PillEffect` | A movement it keeps making while it is in the pill: `Float`, `Pulse`, `Shake` (a short wiggle every few seconds) or `Glint` (a band of light passing over it). `Default` lets Notch choose; `None` keeps it still. API 12. |
 
 **Tiers** decide which activity the pill shows. A higher tier always wins; within a tier, the most recently published wins. Updating an activity does not count as publishing it again, so a ticking progress value will not push your activity in front of others.
 
@@ -306,8 +310,85 @@ Use `Attention` sparingly and always give the user a way to clear it (a card cli
 | `Pulse` | Quick, strong beats | Needs the user |
 | `Flash` | Bright burst that settles | One-off event |
 | `Audio` | Follows the loudness of what the PC is playing | Media |
+| `Heartbeat` | Two quick beats and a rest (API 12) | Needs the user, gently |
+| `Custom` | Your own curve: `Keyframes` (brightnesses 0 to 1, blended smoothly) looped over `Period` seconds (API 12) | Anything else |
+
+A glow can also have a second colour and move along the pill (API 12). Set them with an initializer:
+
+```csharp
+Glow = new Glow(GlowColor.Cyan, GlowPattern.Breathe, 0.8)
+{
+    Accent = GlowColor.Violet,      // blends from Color at the left of the pill to Accent at the right
+    Motion = GlowMotion.Shimmer,    // a brighter patch glides from end to end and back
+    Period = 4,                     // seconds per round of the motion (or of Keyframes)
+},
+
+// A custom brightness curve: up quickly, a long tail, repeated every 2.5 seconds.
+Glow = new Glow(GlowColor.Red, GlowPattern.Custom) { Keyframes = [0.1, 1, 0.6, 0.3, 0.1], Period = 2.5 },
+```
+
+| `Glow` property | Meaning |
+|---|---|
+| `Accent` | A second colour: the light runs from `Color` on the left to this on the right. Null for one colour. |
+| `Motion` | `None`; `Shimmer` (a bright patch glides back and forth); `Sweep` (a bright band crosses from left to right, again and again); `Drift` (the two colours slowly trade places). |
+| `Keyframes` | For `GlowPattern.Custom`: two to 64 brightnesses, spread evenly over `Period` and blended smoothly. |
+| `Period` | Seconds for one round of `Keyframes` or of `Motion` (0.2 to 60). Null for the usual pace. |
+
+Notch draws every glow in layers: a soft bloom carrying the colours along the pill, a wide halo, a tight core and a crisp lit rim. Changes of colour, brightness and motion blend over rather than switch. Notch's own activities use these too: an agent at work shimmers cyan into blue, one that needs you beats amber into orange, and music drifts between two colours from its album art.
 
 The user can change the overall glow brightness, or turn glows off, in Settings; plugins do not need to handle that.
+
+### Custom closed views
+
+`PillView` lets an activity draw the middle of the closed pill itself (API 12). It works like a widget's `View`: a function that returns a `System.Windows.FrameworkElement`, called on the UI thread when the activity first takes the pill and again only when you publish it with a different function. Keep the function and change the element (on its `Dispatcher`) to update it, so it keeps its state and its own animations run on. The element is laid out about 20 DIPs tall (26 at most) and as wide as `PillWidth` less the pill's ends, so let it stretch sideways. It is used for `Ongoing` and `Attention` activities; `Glance` and `Transient` ones are always drawn by Notch. Your plugin needs `net10.0-windows` and `<UseWPF>true</UseWPF>` for this, as for widgets drawn with WPF.
+
+```csharp
+var meter = new MyMeter();                 // your own control, animating itself as it likes
+Func<object> view = () => meter;
+host.Activities.Publish(new Activity
+{
+    Id = "build",
+    Tier = ActivityTier.Ongoing,
+    Title = "Building",                    // still used for the tooltip, the palette and accessibility
+    PillView = view,
+    PillWidth = 340,
+    PillEntrance = PillEntrance.Pop,
+    PillEffect = PillEffect.Glint,
+});
+```
+
+Entrances and effects work for every activity, with or without a view of your own; only the activity in the middle moves, never the info strip beside it. Notch leaves them out when the user picked the Gentle animation style.
+
+### Info strip segments
+
+While the user has the info strip on (Settings > Pill), the closed pill shows small segments either side of its activity, between dividers: the clock, the weather, the battery and so on. `host.Pill` adds segments of your own (API 12). The user places "Plugin segments" among Notch's own in the same list, and can switch them off.
+
+```csharp
+host.Pill.SetSegment(new PluginPillSegment
+{
+    Id = "players",
+    Glyph = "\uE716",
+    Text = "12",
+    Detail = "online",
+    Color = GlowColor.Green,
+    Progress = 0.4,                        // optional: a small bar after the text
+});
+
+host.Pill.RemoveSegment("players");
+```
+
+| `PluginPillSegment` property | Meaning |
+|---|---|
+| `Id`, `Text` | Required. Setting the same id again updates the segment. Keep the text short; it is cut off past about 160 DIPs. |
+| `Detail` | A quieter text after it, such as a unit. |
+| `Glyph` | A Segoe Fluent Icons character before the text. |
+| `Color`, `TintText` | Colours the glyph and the bar, and with `TintText` the text too. Deepened in the light theme. |
+| `Progress` | 0 to 1 for a small bar. |
+| `Order` | Place among all plugins' segments, lower first. |
+| `View` | Your own element in place of the glyph and texts, at most 18 by 220 DIPs. Called on the UI thread each time you set the segment. |
+| `ToolTip` | A longer description of the segment. The closed pill opens when the pointer reaches it, so this is rarely seen; put what matters in `Text` and `Detail`. |
+
+A plugin can have four segments. Segments that do not fit within the widest the user lets the pill grow are left out, lowest priority first.
 
 **Ids are private to your plugin.** Notch stores your activity as `plugin.<plugin id>.<your id>`, so `"status"` in your plugin cannot collide with the app's activities or another plugin's. Pass your own short id to `Remove`. `Clear()` removes everything your plugin has published.
 
@@ -943,7 +1024,7 @@ This repository does the same for its sample: each Notch release has the [Break 
 
 ## Compatibility
 
-The plugin API is `Notch.Core.Plugins` plus the types in `Notch.Core.Activities` that it uses (`Activity`, `ActivityTier`, `Glow`, `GlowColor`, `GlowPattern`) and, for widgets, `WidgetOption` and `WidgetOptionType` in `Notch.Core.Widgets`. Everything else in `Notch.Core.dll` is the app's own code: it is visible because it shares the assembly, but it can change in any release. Do not use it.
+The plugin API is `Notch.Core.Plugins` plus the types in `Notch.Core.Activities` that it uses (`Activity`, `ActivityTier`, `Glow`, `GlowColor`, `GlowPattern`, `GlowMotion`, `PillEntrance`, `PillEffect`) and, for widgets, `WidgetOption` and `WidgetOptionType` in `Notch.Core.Widgets`. Everything else in `Notch.Core.dll` is the app's own code: it is visible because it shares the assembly, but it can change in any release. Do not use it.
 
 `PluginApi.Version` is the API version a build of Notch offers. It goes up when the API gains something. Notch runs plugins whose `apiVersion` is equal to or lower than its own and refuses those that ask for a newer one, telling the user to update Notch. Set `apiVersion` to the lowest version that has everything your plugin uses.
 
@@ -960,6 +1041,7 @@ The plugin API is `Notch.Core.Plugins` plus the types in `Notch.Core.Activities`
 | 9 | `IPluginHost.Palette` (commands and live results in the command palette) and `IPluginHost.Hotkeys`. Pages: `View` (a page drawn with WPF), `Size`, `Accept`. Blocks: `PluginChoices`; `PluginTextField.Changed`, `ClearOnSubmit` and `Lines`. `Activity.OpensPage`, and `CountingFrom` on activities, cards and figures. `IPluginShell.IsCardVisible`. Notch's own `notch.timer` and `notch.media` messages on the bus. |
 | 10 | `ActivityTier.Glance` and `Activity.Order`: figures from any number of plugins side by side in the pill. |
 | 11 | `IPluginHost.Deadlines`: deadlines shown with the user's own, in the pill, with alerts and on the Deadlines widget. |
+| 12 | Custom closed views: `Activity.PillView`, `PillWidth`, `PillEntrance` and `PillEffect`. `IPluginHost.Pill`: segments in the info strip. Glows: `Accent`, `Motion` (`GlowMotion`), `Keyframes`, `Period`, and the `Heartbeat` and `Custom` patterns. |
 
 ## Troubleshooting
 
