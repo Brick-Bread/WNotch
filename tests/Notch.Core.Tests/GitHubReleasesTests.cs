@@ -15,6 +15,25 @@ public class GitHubReleasesTests
         Assert.Equal(expected, GitHubReleases.TagFromLocation(location is null ? null : new Uri(location, UriKind.RelativeOrAbsolute)));
 
     [Fact]
+    public void The_release_page_lists_its_files_with_their_digests()
+    {
+        string a = new('a', 64), b = new('b', 64);
+        string html = $"""
+            <a href="/acme/hello/releases/download/v2/hello-2.zip">hello-2.zip</a><span>sha256:{a}</span><span>sha256:{a}</span>
+            <a href="/acme/hello/releases/download/v2/notes%20v2.txt">notes</a>
+            <a href="/other/repo/releases/download/v2/evil.zip">elsewhere</a><span>sha256:{b}</span>
+            <a href="/acme/hello/archive/refs/tags/v2.zip">Source code</a>
+            """;
+
+        IReadOnlyList<ReleaseAsset> assets = GitHubReleases.ParseAssetsPage(html, "acme", "hello", "v2");
+
+        Assert.Equal(2, assets.Count);
+        Assert.Equal(new ReleaseAsset("hello-2.zip", "https://github.com/acme/hello/releases/download/v2/hello-2.zip", "sha256:" + a), assets[0]);
+        Assert.Equal("notes v2.txt", assets[1].Name);
+        Assert.Null(assets[1].Digest);
+    }
+
+    [Fact]
     public void A_used_up_limit_is_read_from_the_headers()
     {
         using var response = new HttpResponseMessage(HttpStatusCode.Forbidden);

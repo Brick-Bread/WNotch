@@ -171,6 +171,49 @@ public static class GitHubReleases
         return body;
     }
 
+    /// <summary>
+    /// The files attached to a release, read from its page on github.com instead of the API, which GitHub does not
+    /// limit: <c>github.com/owner/repo/releases/expanded_assets/tag</c>. For when the API's limit is used up.
+    /// </summary>
+    /// <exception cref="HttpRequestException">GitHub could not be reached, or there is no such release.</exception>
+    public static async Task<IReadOnlyList<ReleaseAsset>> AssetsFromPageAsync(
+        HttpClient http, string owner, string repository, string tag, string userAgent, CancellationToken cancellation = default)
+    {
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get, $"https://github.com/{owner}/{repository}/releases/expanded_assets/{Uri.EscapeDataString(tag)}");
+        request.Headers.UserAgent.ParseAdd(userAgent);
+        using HttpResponseMessage response = await http.SendAsync(request, cancellation);
+        response.EnsureSuccessStatusCode();
+        return ParseAssetsPage(await response.Content.ReadAsStringAsync(cancellation), owner, repository, tag);
+    }
+
+    /// <summary>
+    /// Reads the release page's list of files: each link to <c>/owner/repo/releases/download/tag/name</c>, with the
+    /// first SHA-256 digest the page shows after it and before the next file. Source archives are not in it.
+    /// </summary>
+    public static IReadOnlyList<ReleaseAsset> ParseAssetsPage(string html, string owner, string repository, string tag)
+    {
+        string prefix = $"/{owner}/{repository}/releases/download/{tag}/";
+        var links = System.Text.RegularExpressions.Regex.Matches(html, "href=\"(?<path>/[^\"]+/releases/download/[^\"]+)\"");
+        var assets = new List<ReleaseAsset>();
+        for (int i = 0; i < links.Count; i++)
+        {
+            string path = System.Net.WebUtility.HtmlDecode(links[i].Groups["path"].Value);
+            if (!path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || assets.Any(a => a.Url.EndsWith(path, StringComparison.Ordinal)))
+            {
+                continue;
+            }
+
+            int from = links[i].Index + links[i].Length;
+            int to = i + 1 < links.Count ? links[i + 1].Index : html.Length;
+            var digest = System.Text.RegularExpressions.Regex.Match(html[from..to], "sha256:[0-9a-fA-F]{64}");
+            string name = Uri.UnescapeDataString(path[prefix.Length..]);
+            assets.Add(new ReleaseAsset(name, "https://github.com" + path, digest.Success ? digest.Value.ToLowerInvariant() : null));
+        }
+
+        return assets;
+    }
+
     /// <summary>When the limit resets, if this answer says it is used up; null for any other answer.</summary>
     public static DateTimeOffset? LimitResetOf(HttpResponseMessage response)
     {
@@ -205,6 +248,10 @@ public static class GitHubReleases
         }
     }
 }
+
+/// <summary>A file attached to a release, as its page lists it.</summary>
+/// <param name="Digest">"sha256:..." when the page shows one, else null.</param>
+public sealed record ReleaseAsset(string Name, string Url, string? Digest);
 
 /// <summary>GitHub's limit for requests from a PC that is not signed in is used up until <see cref="Until"/>.</summary>
 public sealed class GitHubLimitException(DateTimeOffset until)

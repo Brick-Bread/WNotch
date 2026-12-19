@@ -194,8 +194,22 @@ public sealed class PluginInstaller(HttpClient http, string pluginsDirectory, Fu
 
     private async Task<Package> FindPackageAsync(PluginSource repository, CancellationToken cancellation)
     {
-        // Cached, and asked again with If-None-Match, so a repeat costs nothing against GitHub's limit.
-        string answer = await Updates.GitHubReleases.GetApiAsync(http, repository.LatestReleaseUrl, "Notch-Plugins", cancellation);
+        // With GitHub's API limit used up, the release's own page says the same, and is not limited.
+        if (Updates.GitHubReleases.LimitedUntil is not null)
+        {
+            return await FindPackageOnPageAsync(repository, cancellation);
+        }
+
+        string answer;
+        try
+        {
+            // Cached, and asked again with If-None-Match, so a repeat costs nothing against GitHub's limit.
+            answer = await Updates.GitHubReleases.GetApiAsync(http, repository.LatestReleaseUrl, "Notch-Plugins", cancellation);
+        }
+        catch (HttpRequestException e) when (e is Updates.GitHubLimitException || e.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
+        {
+            return await FindPackageOnPageAsync(repository, cancellation);
+        }
 
         try
         {
@@ -224,6 +238,27 @@ public sealed class PluginInstaller(HttpClient http, string pluginsDirectory, Fu
         {
             throw new PluginLoadException($"GitHub's answer about {repository} could not be read.", e);
         }
+    }
+
+    /// <summary>
+    /// The latest release's .zip found without GitHub's API: its tag from where releases/latest redirects, and its files
+    /// from the release's page, with their digests. The size is not known this way; the download is still capped.
+    /// </summary>
+    private async Task<Package> FindPackageOnPageAsync(PluginSource repository, CancellationToken cancellation)
+    {
+        string tag = await Updates.GitHubReleases.LatestTagAsync(redirects, repository.Owner, repository.Repository, "Notch-Plugins", cancellation)
+            ?? throw new HttpRequestException("No release", null, HttpStatusCode.NotFound);
+        IReadOnlyList<Updates.ReleaseAsset> assets =
+            await Updates.GitHubReleases.AssetsFromPageAsync(http, repository.Owner, repository.Repository, tag, "Notch-Plugins", cancellation);
+        Package[] packages = [.. assets
+            .Where(a => a.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && a.Url.StartsWith("https://github.com/", StringComparison.Ordinal))
+            .Select(a => new Package(tag, a.Name, a.Url, 0, a.Digest))];
+        return packages.Length switch
+        {
+            1 => packages[0],
+            0 => throw new PluginLoadException($"The latest release of {repository} ({tag}) has no .zip attached, so there is no plugin to install."),
+            _ => throw new PluginLoadException($"The latest release of {repository} ({tag}) has {packages.Length} .zip files attached; a plugin release must have exactly one."),
+        };
     }
 
     private async Task DownloadAsync(Package package, string path, CancellationToken cancellation)

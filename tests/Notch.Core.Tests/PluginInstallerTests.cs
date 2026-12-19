@@ -173,6 +173,47 @@ public sealed class PluginInstallerTests : IDisposable
     }
 
     [Fact]
+    public async Task Installs_from_the_release_page_when_the_api_refuses()
+    {
+        byte[] zip = Zip("", version: "1.0.0");
+        string page = $"""
+            <ul><li><a href="/acme/hello/releases/download/v1.0.0/notes.txt">notes.txt</a> <span>sha256:{new string('a', 64)}</span></li>
+            <li><a href="/acme/hello/releases/download/v1.0.0/hello.zip">hello.zip</a> <clipboard-copy value="{Sha256(zip)}"></clipboard-copy></li>
+            <li><a href="/acme/hello/archive/refs/tags/v1.0.0.zip">Source code</a></li></ul>
+            """;
+        var http = new HttpClient(new StubHandler(url => url switch
+        {
+            "https://api.github.com/repos/acme/hello/releases/latest" => HttpStatusCode.Forbidden,
+            "https://github.com/acme/hello/releases/expanded_assets/v1.0.0" => page,
+            Download => zip,
+            _ => HttpStatusCode.NotFound,
+        }));
+        var installer = new PluginInstaller(http, _plugins, null, new HttpClient(new UpdateTests.RedirectHandler("v1.0.0")));
+
+        PluginInstallResult result = await installer.InstallAsync("acme/hello");
+
+        Assert.Equal("v1.0.0", result.Tag);
+        Assert.True(File.Exists(Path.Combine(_plugins, "acme.hello", "Hello.dll")));
+    }
+
+    [Fact]
+    public async Task A_release_page_download_that_does_not_match_its_digest_is_refused()
+    {
+        byte[] zip = Zip("", version: "1.0.0");
+        string page = $"""<a href="/acme/hello/releases/download/v1.0.0/hello.zip">hello.zip</a> sha256:{new string('b', 64)}""";
+        var http = new HttpClient(new StubHandler(url => url switch
+        {
+            "https://api.github.com/repos/acme/hello/releases/latest" => HttpStatusCode.Forbidden,
+            "https://github.com/acme/hello/releases/expanded_assets/v1.0.0" => page,
+            Download => zip,
+            _ => HttpStatusCode.NotFound,
+        }));
+        var installer = new PluginInstaller(http, _plugins, null, new HttpClient(new UpdateTests.RedirectHandler("v1.0.0")));
+
+        await Assert.ThrowsAsync<PluginLoadException>(() => installer.InstallAsync("acme/hello"));
+    }
+
+    [Fact]
     public async Task Finds_an_update_when_the_latest_release_is_newer()
     {
         PluginInfo installed = Info(version: "0.9.0", installedTag: "v0.9.0");
