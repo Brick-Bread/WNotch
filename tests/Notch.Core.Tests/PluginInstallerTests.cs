@@ -276,7 +276,7 @@ public sealed class PluginInstallerTests : IDisposable
             Download => zip,
             _ => HttpStatusCode.NotFound,
         }));
-        return new PluginInstaller(http, _plugins, isLoaded);
+        return new PluginInstaller(http, _plugins, isLoaded, new HttpClient(new UpdateTests.RedirectHandler("v1.0.0")));
     }
 
     private sealed class StubHandler(Func<string, object> respond) : HttpMessageHandler

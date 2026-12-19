@@ -34,7 +34,11 @@ public partial class SettingsWindow : Window
     private readonly Func<Func<bool>, Task<string>> _forceNotchUpdate;
     private readonly Func<bool> _hasOpenTerminals;
     private readonly Action _restart;
-    private readonly Dictionary<string, PluginUpdate> _pluginUpdates = [];
+    /// <summary>
+    /// Plugin updates found, kept while the app runs: Settings does not ask GitHub every time it opens, so the ones a
+    /// recent check found still show beside their plugins. Only touched on the UI thread.
+    /// </summary>
+    private static readonly Dictionary<string, PluginUpdate> _pluginUpdates = [];
     private readonly Dictionary<string, OptionEditors> _options = [];
     private bool _checkingUpdates;
     private NotchTheme _shownTheme;
@@ -227,7 +231,12 @@ public partial class SettingsWindow : Window
         };
 
         // Quietly, so an update shows up beside its plugin without the user asking.
-        _ = CheckPluginUpdatesAsync(userInitiated: false);
+        // Opening Settings looks for plugin updates now and then, not every time: GitHub limits how often a PC asks.
+        if (DateTime.UtcNow - _lastAutomaticPluginCheck > AutomaticPluginCheckEvery)
+        {
+            _lastAutomaticPluginCheck = DateTime.UtcNow;
+            _ = CheckPluginUpdatesAsync(userInitiated: false);
+        }
 
         Save.Click += (_, _) => OnSave();
         Cancel.Click += (_, _) => Close();
@@ -817,7 +826,9 @@ public partial class SettingsWindow : Window
                 PluginList.Children.Add(editors.Element);
             }
 
-            if (plugin.Id is { } id && _pluginUpdates.TryGetValue(id, out PluginUpdate? update))
+            // An update found earlier no longer counts once the plugin has been brought up to it some other way.
+            if (plugin.Id is { } id && _pluginUpdates.TryGetValue(id, out PluginUpdate? update)
+                && PluginOrigin.IsNewer(update.LatestTag, plugin.InstalledTag, plugin.Version))
             {
                 PluginList.Children.Add(UpdateRow(update));
             }
@@ -898,6 +909,11 @@ public partial class SettingsWindow : Window
             },
         };
     }
+
+    private static readonly TimeSpan AutomaticPluginCheckEvery = TimeSpan.FromMinutes(30);
+
+    /// <summary>When opening Settings last looked for plugin updates by itself; kept while the app runs.</summary>
+    private static DateTime _lastAutomaticPluginCheck = DateTime.MinValue;
 
     /// <summary>Asks each plugin's repository for its latest release and shows the ones that are newer.</summary>
     private async Task CheckPluginUpdatesAsync(bool userInitiated)

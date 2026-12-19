@@ -83,10 +83,28 @@ public class UpdateTests
     public async Task Check_returns_a_release_only_when_it_is_newer()
     {
         using var http = new HttpClient(new StubHandler(_ => ReleaseJson()));
-        var updater = new Updater(http);
+        using var redirects = new HttpClient(new RedirectHandler("v0.2.0"));
+        var updater = new Updater(http, redirects: redirects);
 
         Assert.NotNull(await updater.CheckAsync(new Version(0, 1, 0)));
         Assert.Null(await updater.CheckAsync(new Version(0, 2, 0)));
+    }
+
+    [Fact]
+    public async Task Check_asks_the_api_only_when_there_is_something_newer()
+    {
+        int apiCalls = 0;
+        using var http = new HttpClient(new StubHandler(_ =>
+        {
+            apiCalls++;
+            return ReleaseJson();
+        }));
+        using var redirects = new HttpClient(new RedirectHandler("v0.2.0"));
+        var updater = new Updater(http, redirects: redirects);
+
+        Assert.Null(await updater.CheckAsync(new Version(0, 2, 0)));
+        Assert.Null(await updater.CheckAsync(new Version(0, 3, 0)));
+        Assert.Equal(0, apiCalls);
     }
 
     [Fact]
@@ -144,6 +162,18 @@ public class UpdateTests
     }
 
     private static string TempFolder() => Path.Combine(Path.GetTempPath(), $"notch-test-{Guid.NewGuid():N}");
+
+    /// <summary>Answers github.com/.../releases/latest as GitHub does: a redirect to the latest release's tag.</summary>
+    internal sealed class RedirectHandler(string tag) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            string path = request.RequestUri!.AbsolutePath;
+            return Task.FromResult(path.EndsWith("/releases/latest", StringComparison.Ordinal) && !path.Contains("missing", StringComparison.Ordinal)
+                ? new HttpResponseMessage(HttpStatusCode.Found) { Headers = { Location = new Uri(request.RequestUri, path.Replace("/latest", "/tag/" + tag, StringComparison.Ordinal)) } }
+                : new HttpResponseMessage(HttpStatusCode.NotFound));
+        }
+    }
 
     private sealed class StubHandler(Func<string, object> respond) : HttpMessageHandler
     {

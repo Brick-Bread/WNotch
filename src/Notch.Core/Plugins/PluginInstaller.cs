@@ -50,7 +50,8 @@ public sealed record PluginInstallResult(PluginManifest Manifest, string Tag, bo
 /// Whether the plugin with this id has had its assembly loaded in this run
 /// (<see cref="PluginManager.IsLoaded"/>). Such a plugin is never replaced on the spot.
 /// </param>
-public sealed class PluginInstaller(HttpClient http, string pluginsDirectory, Func<string, bool>? isLoaded = null)
+/// <param name="redirects">A client that does not follow redirects, for finding the latest tag without an API request; null for <see cref="Updates.GitHubReleases.RedirectClient"/>.</param>
+public sealed class PluginInstaller(HttpClient http, string pluginsDirectory, Func<string, bool>? isLoaded = null, HttpClient? redirects = null)
 {
     private const long MaxDownloadBytes = 64L * 1024 * 1024;
     private const long MaxUnpackedBytes = 256L * 1024 * 1024;
@@ -120,12 +121,7 @@ public sealed class PluginInstaller(HttpClient http, string pluginsDirectory, Fu
         }
         catch (HttpRequestException e)
         {
-            throw new PluginLoadException(e.StatusCode switch
-            {
-                HttpStatusCode.NotFound => $"{repository} was not found on GitHub, or has not published a release.",
-                HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests => "GitHub is not accepting more requests right now. Try again in a few minutes.",
-                _ => "GitHub could not be reached: " + e.Message,
-            }, e);
+            throw new PluginLoadException(Explain(e, repository), e);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or TaskCanceledException)
         {
@@ -158,19 +154,16 @@ public sealed class PluginInstaller(HttpClient http, string pluginsDirectory, Fu
 
         try
         {
-            Package package = await FindPackageAsync(source, cancellation);
-            return PluginOrigin.IsNewer(package.Tag, plugin.InstalledTag, plugin.Version)
-                ? new PluginUpdate(plugin.Id, plugin.Name, plugin.Version, package.Tag, source)
+            // Only the tag is needed to tell whether there is something newer, and finding it costs no API request.
+            string tag = await Updates.GitHubReleases.LatestTagAsync(redirects, source.Owner, source.Repository, "Notch-Plugins", cancellation)
+                ?? throw new HttpRequestException("No release", null, HttpStatusCode.NotFound);
+            return PluginOrigin.IsNewer(tag, plugin.InstalledTag, plugin.Version)
+                ? new PluginUpdate(plugin.Id, plugin.Name, plugin.Version, tag, source)
                 : null;
         }
         catch (HttpRequestException e)
         {
-            throw new PluginLoadException(e.StatusCode switch
-            {
-                HttpStatusCode.NotFound => $"{source} was not found on GitHub, or has not published a release.",
-                HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests => "GitHub is not accepting more requests right now. Try again in a few minutes.",
-                _ => "GitHub could not be reached: " + e.Message,
-            }, e);
+            throw new PluginLoadException(Explain(e, source), e);
         }
         catch (TaskCanceledException e)
         {
@@ -190,20 +183,23 @@ public sealed class PluginInstaller(HttpClient http, string pluginsDirectory, Fu
         }
     }
 
+    /// <summary>What went wrong talking to GitHub, for the user.</summary>
+    private static string Explain(HttpRequestException e, PluginSource repository) => e switch
+    {
+        Updates.GitHubLimitException limit => Updates.GitHubLimitException.Describe(limit.Until),
+        { StatusCode: HttpStatusCode.NotFound } => $"{repository} was not found on GitHub, or has not published a release.",
+        { StatusCode: HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests } => "GitHub is not accepting more requests right now. Try again in a few minutes.",
+        _ => "GitHub could not be reached: " + e.Message,
+    };
+
     private async Task<Package> FindPackageAsync(PluginSource repository, CancellationToken cancellation)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, repository.LatestReleaseUrl);
-
-        // GitHub rejects API requests without a user agent.
-        request.Headers.UserAgent.ParseAdd("Notch-Plugins");
-        request.Headers.Accept.ParseAdd("application/vnd.github+json");
-
-        using HttpResponseMessage response = await http.SendAsync(request, cancellation);
-        response.EnsureSuccessStatusCode();
+        // Cached, and asked again with If-None-Match, so a repeat costs nothing against GitHub's limit.
+        string answer = await Updates.GitHubReleases.GetApiAsync(http, repository.LatestReleaseUrl, "Notch-Plugins", cancellation);
 
         try
         {
-            JsonNode? release = JsonNode.Parse(await response.Content.ReadAsStringAsync(cancellation));
+            JsonNode? release = JsonNode.Parse(answer);
             string tag = (string?)release?["tag_name"] ?? "";
             Package[] packages = [.. (release?["assets"] as JsonArray ?? [])
                 .Select(asset => new Package(

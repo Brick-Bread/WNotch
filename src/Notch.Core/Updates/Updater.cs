@@ -3,7 +3,8 @@ using System.Security.Cryptography;
 namespace Notch.Core.Updates;
 
 /// <summary>Finds newer releases and downloads their installers, checking each download before it is trusted.</summary>
-public sealed class Updater(HttpClient http, string? signingKey = UpdateSigning.PublicKey)
+/// <param name="redirects">A client that does not follow redirects, for finding the latest tag without an API request; null for <see cref="GitHubReleases.RedirectClient"/>.</param>
+public sealed class Updater(HttpClient http, string? signingKey = UpdateSigning.PublicKey, HttpClient? redirects = null)
 {
     private const int MaxSignatureLength = 1024;
 
@@ -11,16 +12,16 @@ public sealed class Updater(HttpClient http, string? signingKey = UpdateSigning.
     /// <exception cref="HttpRequestException">GitHub could not be reached.</exception>
     public async Task<ReleaseInfo?> CheckAsync(Version current, CancellationToken cancellation = default)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, ReleaseFeed.LatestReleaseUrl);
+        // The latest tag first, which costs no API request; most checks end here, with nothing newer.
+        string[] repository = ReleaseFeed.Repository.Split('/');
+        string? tag = await GitHubReleases.LatestTagAsync(redirects, repository[0], repository[1], "Notch-Updater", cancellation);
+        if (tag is null || !ReleaseFeed.TryParseVersion(tag, out Version latest) || latest <= ReleaseFeed.Normalize(current))
+        {
+            return null;
+        }
 
-        // GitHub rejects API requests without a user agent.
-        request.Headers.UserAgent.ParseAdd("Notch-Updater");
-        request.Headers.Accept.ParseAdd("application/vnd.github+json");
-
-        using HttpResponseMessage response = await http.SendAsync(request, cancellation);
-        response.EnsureSuccessStatusCode();
-
-        ReleaseInfo? release = ReleaseFeed.Parse(await response.Content.ReadAsStringAsync(cancellation));
+        // Something newer: the API says where its installer is, and its size and digest to check it against.
+        ReleaseInfo? release = ReleaseFeed.Parse(await GitHubReleases.GetApiAsync(http, ReleaseFeed.LatestReleaseUrl, "Notch-Updater", cancellation));
         return release is not null && ReleaseFeed.IsNewer(release, current) ? release : null;
     }
 
