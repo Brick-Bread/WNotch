@@ -704,7 +704,7 @@ host.Bus.Subscribe("notch.timer", message =>
 
 ## Themes: restyling the whole notch
 
-`host.Themes` (API 6) lets a plugin offer a look for the whole notch. The user picks it under **Plugin theme** in Settings, and it replaces the Dark / Light / Follow Windows choice, and the Look (Classic, Frosted, Paper, Hairline), for as long as it is picked. A plugin can offer several themes, and a plugin that does nothing else is a fine plugin: [`samples/NeonTheme`](../samples/NeonTheme) is one, and so is [`builtin/NewAgeTheme`](../builtin/NewAgeTheme), the New Age theme that ships with Notch, which also shows a theme bringing its own fonts.
+`host.Themes` (API 6) lets a plugin offer a look for the whole notch. The user picks it under **Plugin theme** in Settings, and it replaces the Dark / Light / Follow Windows choice, and the Look (Classic, Glassy, Paper, Hairline), for as long as it is picked. A plugin can offer several themes, and a plugin that does nothing else is a fine plugin: [`samples/NeonTheme`](../samples/NeonTheme) is one, and so is [`builtin/NewAgeTheme`](../builtin/NewAgeTheme), the New Age theme that ships with Notch, which also shows a theme bringing its own fonts.
 
 ```csharp
 public void Start(IPluginHost host) =>
@@ -740,6 +740,14 @@ The theme itself is a XAML file whose root element is a `ResourceDictionary`. Sh
 | `IconFont` | FontFamily | The icon font. The glyphs are Segoe Fluent Icons code points, so use a font that has them. |
 | `CardRadius`, `ControlRadius`, `SmallRadius`, `IconButtonRadius`, `RowRadius` | CornerRadius | Corners of panels, of buttons / text boxes / tabs, of small thumbnails, of round icon buttons, and of the rows of a list (clipboard, palette). WPF draws a radius bigger than half a control's height as an ellipse, so keep `ControlRadius` at 12 or less. |
 | `IslandRadiusScale` | double | Multiplies the corner radius of the island in every size it takes. `0` is square, `1` the default. |
+| `CardPadding` | Thickness | Padding inside panels on Home, Stats and Plugins. Default `14,11`. |
+| `CardLabelFontSize`, `CardLabelFontWeight` | double, FontWeight | The small label on top of a panel. Default 11, SemiBold. |
+| `CardValueFontSize`, `CardValueFontWeight` | double, FontWeight | The figure under it (Stats, plugin cards). Default 22, Medium. The Stats tab grows with it. |
+| `FigureFontSize`, `FigureFontWeight` | double, FontWeight | Large figures: the weather's temperature and clocks, in `DisplayFontFamily`. Default 34, Light. |
+| `TimerFontSize` | double | The timer's digits. Default 40. |
+| `MediaArtSize` | double | The artwork on the media card, square. Default 96. |
+| `MediaTitleFontSize`, `MediaTitleFontWeight`, `MediaArtistFontSize` | double, FontWeight, double | The song's title and artist. Default 15, SemiBold, 13. |
+| `MediaWashOpacity`, `MediaWashWidth`, `MediaWashHeight` | double | The artwork's colour washed over the island behind the media card. Default 0.4, 340 by 240. |
 | `TerminalBackgroundBrush`, `TerminalForegroundBrush`, `TerminalCursorBrush`, `TerminalSelectionBrush` | Brush | Terminal colours. They default to `IslandBrush` and `TextBrush` (solid colours only). |
 | `TerminalAnsi0Brush` … `TerminalAnsi15Brush` | Brush | The terminal's 16 ANSI colours, black to bright white. Left out, they come from the base theme's palette. |
 | `IconButton`, `PillButton`, `PillTextBox`, `TabButton`, `Card`, `CardLabel`, `CardValue` | Style | The control styles themselves, for changes colours and radii cannot make: a different template, padding, borders, effects. A replacement must have the same `TargetType` (`Button`, `Button`, `TextBox`, `RadioButton`, `Border`, `TextBlock`, `TextBlock`). |

@@ -30,4 +30,28 @@
 
     <!-- How wide IslandBorderBrush draws the island's rim. The side against the screen edge never shows. -->
     <Thickness x:Key="IslandBorderThickness">0</Thickness>
+
+    <!-- The design system's sizes and weights: how big the figures, titles and cards are. A look (Themes/Looks) or a
+         plugin theme sets them again to change the feel of the whole notch, not just its colours. -->
+
+    <!-- Panels on Home and Stats: their padding, the small label on top and the figure under it (CardValue). -->
+    <Thickness x:Key="CardPadding">14,11</Thickness>
+    <sys:Double x:Key="CardLabelFontSize">11</sys:Double>
+    <FontWeight x:Key="CardLabelFontWeight">SemiBold</FontWeight>
+    <sys:Double x:Key="CardValueFontSize">22</sys:Double>
+    <FontWeight x:Key="CardValueFontWeight">Medium</FontWeight>
+
+    <!-- The large figures of the weather, clocks and the timer. -->
+    <sys:Double x:Key="FigureFontSize">34</sys:Double>
+    <FontWeight x:Key="FigureFontWeight">Light</FontWeight>
+    <sys:Double x:Key="TimerFontSize">40</sys:Double>
+
+    <!-- The media card: the artwork's size, the song's title and artist, and the art's colour washed over the island. -->
+    <sys:Double x:Key="MediaArtSize">96</sys:Double>
+    <sys:Double x:Key="MediaTitleFontSize">15</sys:Double>
+    <FontWeight x:Key="MediaTitleFontWeight">SemiBold</FontWeight>
+    <sys:Double x:Key="MediaArtistFontSize">13</sys:Double>
+    <sys:Double x:Key="MediaWashOpacity">0.4</sys:Double>
+    <sys:Double x:Key="MediaWashWidth">340</sys:Double>
+    <sys:Double x:Key="MediaWashHeight">240</sys:Double>
 </ResourceDictionary>

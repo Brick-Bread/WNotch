@@ -198,6 +198,43 @@ public partial class NotchWindow : Window
     /// <summary>The expanded notch's corner radius. Its corners are continuous, which look smaller than an arc of the same radius.</summary>
     private const double ExpandedRadius = 36;
 
+    /// <summary>The narrowest the open notch may be, so its tabs and widgets fit; and the widest, the window's width less the glow.</summary>
+    private const double MinOpenWidth = 600;
+    private const double MaxOpenWidth = 920;
+
+    /// <summary>The closed pill's width when the notch opened, which the open notch keeps; see <see cref="OpenWidth"/>.</summary>
+    private double _openWidth = MinOpenWidth;
+
+    /// <summary>
+    /// How wide the open notch is, on every tab: as wide as the closed pill was when it opened, so opening only grows
+    /// it downwards, never sideways. A narrower pill (the slim resting bar) opens to the narrowest width tabs fit in.
+    /// </summary>
+    private double OpenWidth => _openWidth;
+
+    /// <summary>Takes the closed pill's resting width (not swollen under the pointer) as the open notch's width.</summary>
+    private void TakeOpenWidth()
+    {
+        IReadOnlyList<Activity> activities = _activities.Snapshot();
+        NotchMode closed = NotchModeResolver.Resolve(false, activities);
+        double width = RestingShapeFor(closed is NotchMode.Peek ? NotchMode.Compact : closed).Width;
+        _openWidth = Math.Clamp(Math.Round(width), MinOpenWidth, MaxOpenWidth);
+    }
+
+    /// <summary>
+    /// The Stats tab's height: two rows of cards, taller when the look's figures and padding are larger than the
+    /// default ones (Design.xaml), so the charts under them keep their room.
+    /// </summary>
+    private double StatsTabHeight
+    {
+        get
+        {
+            double value = TryFindResource("CardValueFontSize") is double size ? size : 22;
+            double padding = TryFindResource("CardPadding") is Thickness pad ? pad.Top + pad.Bottom : 22;
+            double extra = Math.Max(0, ((value - 22) * 1.35) + (padding - 22));
+            return Math.Ceiling(290 + (2 * extra));
+        }
+    }
+
     private Shape ShapeFor(NotchMode mode)
     {
         Shape shape = BaseShapeFor(mode);
@@ -227,16 +264,16 @@ public partial class NotchWindow : Window
         // With the info strip the resting notch is the strip itself, as tall as a live activity.
         NotchMode.Idle when IdleShowsStrip => new Shape(_infoWidth, CompactHeight, CompactHeight / 2),
         NotchMode.Peek => new Shape(380, PeekHeight, PeekHeight / 2),
-        NotchMode.Expanded when _tab == NotchTab.Terminal => new Shape(920, 540, ExpandedRadius),
-        NotchMode.Expanded when _tab == NotchTab.Stats => new Shape(640, 290, ExpandedRadius),
-        NotchMode.Expanded when _tab == NotchTab.Shelf => new Shape(640, ShelfTabHeight, ExpandedRadius),
-        NotchMode.Expanded when _tab == NotchTab.Plugins => new Shape(640, PluginsTabHeight, ExpandedRadius),
-        NotchMode.Expanded when _tab == NotchTab.Clipboard => new Shape(640, ClipboardTabHeight, ExpandedRadius),
-        NotchMode.Expanded when _tab == NotchTab.Palette => new Shape(640, PaletteTabHeight, ExpandedRadius),
+        NotchMode.Expanded when _tab == NotchTab.Terminal => new Shape(OpenWidth, 540, ExpandedRadius),
+        NotchMode.Expanded when _tab == NotchTab.Stats => new Shape(OpenWidth, StatsTabHeight, ExpandedRadius),
+        NotchMode.Expanded when _tab == NotchTab.Shelf => new Shape(OpenWidth, ShelfTabHeight, ExpandedRadius),
+        NotchMode.Expanded when _tab == NotchTab.Plugins => new Shape(OpenWidth, PluginsTabHeight, ExpandedRadius),
+        NotchMode.Expanded when _tab == NotchTab.Clipboard => new Shape(OpenWidth, ClipboardTabHeight, ExpandedRadius),
+        NotchMode.Expanded when _tab == NotchTab.Palette => new Shape(OpenWidth, PaletteTabHeight, ExpandedRadius),
         NotchMode.Expanded when _tab == NotchTab.Page => PageShape(),
 
         // Home is as tall as the widgets on it.
-        NotchMode.Expanded => new Shape(640, HomeHeight(), ExpandedRadius),
+        NotchMode.Expanded => new Shape(OpenWidth, HomeHeight(), ExpandedRadius),
         _ => new Shape(180, IdleHeight, IdleHeight / 2),
     };
 
@@ -769,6 +806,10 @@ public partial class NotchWindow : Window
             HoverTrace.Write($"expanded={expanded}");
             if (expanded)
             {
+                // Before _expanded is set: the closed shape is worked out as the pill rests now.
+                _expanded = false;
+                TakeOpenWidth();
+                _expanded = true;
                 _pillAtExpand = _pillActivity;
                 _expandedAt = DateTime.UtcNow;
                 UpdateCalendar();

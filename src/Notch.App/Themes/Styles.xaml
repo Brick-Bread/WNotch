@@ -171,17 +171,17 @@
         <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{DynamicResource CardRadius}" />
-        <Setter Property="Padding" Value="14,11" />
+        <Setter Property="Padding" Value="{DynamicResource CardPadding}" />
     </Style>
     <Style x:Key="CardLabel" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="11" />
-        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="FontSize" Value="{DynamicResource CardLabelFontSize}" />
+        <Setter Property="FontWeight" Value="{DynamicResource CardLabelFontWeight}" />
         <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
     </Style>
     <Style x:Key="CardValue" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{DynamicResource DisplayFontFamily}" />
-        <Setter Property="FontSize" Value="22" />
-        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="FontSize" Value="{DynamicResource CardValueFontSize}" />
+        <Setter Property="FontWeight" Value="{DynamicResource CardValueFontWeight}" />
         <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
         <Setter Property="Margin" Value="0,2,0,0" />
     </Style>

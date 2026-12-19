@@ -216,7 +216,8 @@
                             <!-- The artwork again, large and blurred, washing the island in its colour. -->
                             <!-- On a canvas, which lets it spill past the card without being cut off at the card's edge. -->
                             <Canvas Grid.ColumnSpan="2" IsHitTestVisible="False">
-                                <Border x:Name="MediaWash" Canvas.Left="-60" Canvas.Top="-50" Width="340" Height="240" Opacity="0.4">
+                                <Border x:Name="MediaWash" Canvas.Left="-60" Canvas.Top="-50" Width="{DynamicResource MediaWashWidth}"
+                                        Height="{DynamicResource MediaWashHeight}" Opacity="{DynamicResource MediaWashOpacity}">
                                     <Border.OpacityMask>
                                         <RadialGradientBrush>
                                             <GradientStop Color="#FF000000" Offset="0" />
@@ -230,7 +231,7 @@
                                 </Border>
                             </Canvas>
 
-                            <Grid Width="96" Height="96">
+                            <Grid Width="{DynamicResource MediaArtSize}" Height="{DynamicResource MediaArtSize}">
                                 <Border CornerRadius="{DynamicResource CardRadius}" Background="{DynamicResource ControlBrush}">
                                     <TextBlock Text="&#xE8D6;" FontFamily="{DynamicResource IconFont}" FontSize="30"
                                                Opacity="0.35" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -247,10 +248,11 @@
                                 </Grid.RowDefinitions>
 
                                 <shell:Marquee HorizontalAlignment="Left">
-                                    <TextBlock x:Name="MediaTitle" FontFamily="{DynamicResource DisplayFontFamily}" FontSize="15"
-                                               FontWeight="SemiBold" />
+                                    <TextBlock x:Name="MediaTitle" FontFamily="{DynamicResource DisplayFontFamily}"
+                                               FontSize="{DynamicResource MediaTitleFontSize}" FontWeight="{DynamicResource MediaTitleFontWeight}" />
                                 </shell:Marquee>
                                 <TextBlock x:Name="MediaArtist" Grid.Row="1" Foreground="{DynamicResource SecondaryTextBrush}"
+                                           FontSize="{DynamicResource MediaArtistFontSize}"
                                            TextTrimming="CharacterEllipsis" />
 
                                 <!-- The time gone and the time left on either side of the bar. -->
@@ -351,7 +353,7 @@
                                 <!-- Shrinks the digits when two rows of presets leave them less room. -->
                                 <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Center">
                                     <TextBlock x:Name="TimerText" Text="0:00" FontFamily="{DynamicResource DisplayFontFamily}"
-                                               FontSize="40" FontWeight="Light" Typography.NumeralAlignment="Tabular" />
+                                               FontSize="{DynamicResource TimerFontSize}" FontWeight="{DynamicResource FigureFontWeight}" Typography.NumeralAlignment="Tabular" />
                                 </Viewbox>
                             </DockPanel>
                         </Border>

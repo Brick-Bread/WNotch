@@ -51,7 +51,7 @@ public sealed class AppSettings
     public string? PluginTheme { get; set; }
 
     /// <summary>How the island is drawn over the <see cref="Theme"/> colours. A plugin theme replaces it while one is chosen.</summary>
-    [JsonConverter(typeof(JsonStringEnumConverter<NotchLook>))]
+    [JsonConverter(typeof(NotchLookConverter))]
     public NotchLook Look { get; set; } = NotchLook.Classic;
 
     /// <summary>

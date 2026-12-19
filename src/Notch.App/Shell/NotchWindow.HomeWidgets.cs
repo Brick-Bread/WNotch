@@ -83,7 +83,7 @@ public partial class NotchWindow
     private sealed class ClockView(NotchWindow owner, HomeWidget widget) : HomeView(owner, widget)
     {
         private readonly TextBlock _label = Label("");
-        private readonly TextBlock _time = new() { FontSize = 34, FontWeight = FontWeights.Light, Typography = { NumeralAlignment = FontNumeralAlignment.Tabular } };
+        private readonly TextBlock _time = Figure(new TextBlock { Typography = { NumeralAlignment = FontNumeralAlignment.Tabular } });
         private readonly TextBlock _date = Secondary(size: 12);
         private TimeZoneInfo? _zone;
         private bool _unknownZone;
@@ -343,7 +343,7 @@ public partial class NotchWindow
         private static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(2);
 
         private readonly TextBlock _label = Label("Weather");
-        private readonly TextBlock _temperature = new() { FontSize = 34, FontWeight = FontWeights.Light };
+        private readonly TextBlock _temperature = Figure(new TextBlock());
         private readonly TextBlock _glyph = new() { FontSize = 26, Opacity = 0.8, VerticalAlignment = VerticalAlignment.Center };
         private readonly TextBlock _summary = new() { FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis };
         private readonly TextBlock _detail = Secondary(size: 11);
@@ -440,6 +440,15 @@ public partial class NotchWindow
                 _fetching = false;
             }
         }
+    }
+
+    /// <summary>A large figure (a temperature, a clock) in the look's figure size and weight.</summary>
+    private static TextBlock Figure(TextBlock text)
+    {
+        text.SetResourceReference(TextBlock.FontSizeProperty, "FigureFontSize");
+        text.SetResourceReference(TextBlock.FontWeightProperty, "FigureFontWeight");
+        text.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFontFamily");
+        return text;
     }
 
     /// <summary>The sun or the moon for clear skies, a cloud for anything else.</summary>

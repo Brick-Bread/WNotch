@@ -51,7 +51,7 @@ public class SettingsTests
     [Theory]
     [InlineData(NotchLook.Classic, false, null)]
     [InlineData(NotchLook.Classic, true, null)]
-    [InlineData(NotchLook.Frosted, false, "FrostedDark")]
+    [InlineData(NotchLook.Glassy, false, "GlassyDark")]
     [InlineData(NotchLook.Paper, true, "PaperLight")]
     [InlineData(NotchLook.Hairline, true, "HairlineLight")]
     [InlineData((NotchLook)42, false, null)]
@@ -60,7 +60,7 @@ public class SettingsTests
 
     [Theory]
     [InlineData(NotchLook.Classic, false)]
-    [InlineData(NotchLook.Frosted, true)]
+    [InlineData(NotchLook.Glassy, true)]
     [InlineData(NotchLook.Paper, false)]
     [InlineData(NotchLook.Hairline, true)]
     public void Only_the_see_through_looks_are_glass(NotchLook look, bool expected) =>
@@ -164,6 +164,29 @@ public class SettingsTests
         finally
         {
             Directory.Delete(Path.GetDirectoryName(file)!, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("Frosted", NotchLook.Glassy)]
+    [InlineData("Glassy", NotchLook.Glassy)]
+    [InlineData("Paper", NotchLook.Paper)]
+    [InlineData("Nonsense", NotchLook.Classic)]
+    public void Looks_saved_under_old_names_still_load(string saved, NotchLook expected)
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"notch-look-{Guid.NewGuid():N}.json");
+        File.WriteAllText(path, $$"""{ "Look": "{{saved}}" }""");
+        try
+        {
+            var store = new SettingsStore(path);
+            AppSettings settings = store.Load();
+            Assert.Equal(expected, settings.Look);
+            store.Save(settings);
+            Assert.Contains($"\"{expected}\"", File.ReadAllText(path));
+        }
+        finally
+        {
+            File.Delete(path);
         }
     }
 }

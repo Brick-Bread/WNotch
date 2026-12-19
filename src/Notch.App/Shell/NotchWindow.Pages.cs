@@ -33,9 +33,7 @@ public partial class NotchWindow
 
     private static readonly TimeSpan PageReturnTime = TimeSpan.FromSeconds(5);
 
-    private const double LargePageWidth = 920;
     private const double LargePageHeight = 540;
-    private const double CompactPageWidth = 640;
     private const double SmallestCompactPage = 180;
 
     /// <summary>How tall a compact page's content made the notch, measured after each update.</summary>
@@ -44,8 +42,8 @@ public partial class NotchWindow
     private bool CompactPage => CurrentPage?.Page.Size == PluginPageSize.Compact;
 
     private Shape PageShape() => CompactPage
-        ? new Shape(CompactPageWidth, _compactPageHeight, ExpandedRadius)
-        : new Shape(LargePageWidth, LargePageHeight, ExpandedRadius);
+        ? new Shape(OpenWidth, _compactPageHeight, ExpandedRadius)
+        : new Shape(OpenWidth, LargePageHeight, ExpandedRadius);
 
     /// <summary>A compact page is as tall as what it shows: measured once the new content is laid out.</summary>
     private void FitCompactPage()
@@ -63,7 +61,7 @@ public partial class NotchWindow
             }
 
             // The content's width is fixed by the shape; its height is whatever it asks for there.
-            double width = CompactPageWidth - 36;
+            double width = OpenWidth - 36;
             PagePanel.Measure(new Size(width, double.PositiveInfinity));
             double top = PagePanel.TranslatePoint(new Point(0, 0), ExpandedLayer).Y - PagePanel.Margin.Top;
             double height = Math.Clamp(Math.Ceiling(top + PagePanel.DesiredSize.Height + 32), SmallestCompactPage, LargePageHeight);

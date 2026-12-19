@@ -9,6 +9,22 @@ public enum WidgetWidth
     Half,
 }
 
+/// <summary>
+/// A widget's tile on the Home grid, which is four columns wide: Small is one column, Medium two, Wide all four; Tall is
+/// one column over two rows, Large two columns over two rows. A row is as tall as what is in it.
+/// </summary>
+public enum WidgetSize
+{
+    Small,
+    Medium,
+    Wide,
+    Tall,
+    Large,
+}
+
+/// <summary>Where a widget's tile goes on the Home grid: its top-left cell and how many columns and rows it covers.</summary>
+public sealed record HomeTile(HomeWidget Widget, int Row, int Column, int Columns, int Rows);
+
 /// <summary>One widget on the Home tab, as the settings keep it.</summary>
 public sealed class HomeWidget
 {
@@ -20,6 +36,24 @@ public sealed class HomeWidget
 
     [JsonConverter(typeof(JsonStringEnumConverter<WidgetWidth>))]
     public WidgetWidth Width { get; set; } = WidgetWidth.Full;
+
+    /// <summary>
+    /// The tile's size on the Home grid. Null in settings from before the grid, where <see cref="Width"/> says it: a
+    /// full-width widget is <see cref="WidgetSize.Wide"/> and a half-width one <see cref="WidgetSize.Medium"/>, so Home
+    /// looks as it did. Set with <see cref="SetSize"/>, which keeps <see cref="Width"/> sensible for older versions.
+    /// </summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<WidgetSize>))]
+    public WidgetSize? Size { get; set; }
+
+    /// <summary>The tile's size, from <see cref="Size"/> or else <see cref="Width"/>.</summary>
+    [JsonIgnore]
+    public WidgetSize TileSize => Size ?? (Width == WidgetWidth.Full ? WidgetSize.Wide : WidgetSize.Medium);
+
+    public void SetSize(WidgetSize size)
+    {
+        Size = size;
+        Width = size == WidgetSize.Wide ? WidgetWidth.Full : WidgetWidth.Half;
+    }
 
     /// <summary>For a widget that can have nothing to show (<see cref="WidgetType.CanBeEmpty"/>): leave it out of Home until it has.</summary>
     public bool HideWhenEmpty { get; set; } = true;
@@ -219,15 +253,102 @@ public static class HomeLayout
     /// <summary>More than this is more than the notch can show, even scrolling.</summary>
     public const int MaxWidgets = 24;
 
-    /// <summary>What a new Home shows: media, agents, deadlines, then the timer and calendar side by side.</summary>
+    /// <summary>The Home grid's width in columns.</summary>
+    public const int Columns = 4;
+
+    /// <summary>What a new Home shows: media large beside the timer and calendar, then agents and deadlines side by side.</summary>
     public static List<HomeWidget> Default() =>
     [
-        new() { Kind = WidgetKinds.Media, Width = WidgetWidth.Full },
-        new() { Kind = WidgetKinds.Agents, Width = WidgetWidth.Full },
-        new() { Kind = WidgetKinds.Deadlines, Width = WidgetWidth.Full },
-        new() { Kind = WidgetKinds.Timer, Width = WidgetWidth.Half },
-        new() { Kind = WidgetKinds.Calendar, Width = WidgetWidth.Half },
+        Sized(WidgetKinds.Media, WidgetSize.Large),
+        Sized(WidgetKinds.Timer, WidgetSize.Medium),
+        Sized(WidgetKinds.Calendar, WidgetSize.Medium),
+        Sized(WidgetKinds.Agents, WidgetSize.Medium),
+        Sized(WidgetKinds.Deadlines, WidgetSize.Medium),
     ];
+
+    private static HomeWidget Sized(string kind, WidgetSize size)
+    {
+        var widget = new HomeWidget { Kind = kind };
+        widget.SetSize(size);
+        return widget;
+    }
+
+    /// <summary>How many columns and rows a tile of <paramref name="size"/> covers.</summary>
+    public static (int Columns, int Rows) Span(WidgetSize size) => size switch
+    {
+        WidgetSize.Small => (1, 1),
+        WidgetSize.Wide => (Columns, 1),
+        WidgetSize.Tall => (1, 2),
+        WidgetSize.Large => (2, 2),
+        _ => (2, 1),
+    };
+
+    /// <summary>The size after <paramref name="size"/> when the user steps through them in edit mode.</summary>
+    public static WidgetSize NextSize(WidgetSize size) => size switch
+    {
+        WidgetSize.Small => WidgetSize.Medium,
+        WidgetSize.Medium => WidgetSize.Large,
+        WidgetSize.Large => WidgetSize.Tall,
+        WidgetSize.Tall => WidgetSize.Wide,
+        _ => WidgetSize.Small,
+    };
+
+    /// <summary>
+    /// Places the tiles on the grid in list order, each in the first place from the top left where it fits, so a small
+    /// tile can fill a gap a larger one left. Widgets that are not <paramref name="shown"/> take no room.
+    /// </summary>
+    public static IReadOnlyList<HomeTile> Place(IEnumerable<HomeWidget> widgets, Func<HomeWidget, bool>? shown = null, int columns = Columns)
+    {
+        var taken = new List<bool[]>();
+        var tiles = new List<HomeTile>();
+        bool Free(int row, int column, int width, int height)
+        {
+            for (int r = row; r < row + height; r++)
+            {
+                for (int c = column; c < column + width; c++)
+                {
+                    if (r < taken.Count && taken[r][c])
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        foreach (HomeWidget widget in widgets.Where(w => shown?.Invoke(w) ?? true))
+        {
+            (int width, int height) = Span(widget.TileSize);
+            width = Math.Min(width, columns);
+            for (int row = 0; ; row++)
+            {
+                int column = Enumerable.Range(0, columns - width + 1).FirstOrDefault(c => Free(row, c, width, height), -1);
+                if (column < 0)
+                {
+                    continue;
+                }
+
+                while (taken.Count < row + height)
+                {
+                    taken.Add(new bool[columns]);
+                }
+
+                for (int r = row; r < row + height; r++)
+                {
+                    for (int c = column; c < column + width; c++)
+                    {
+                        taken[r][c] = true;
+                    }
+                }
+
+                tiles.Add(new HomeTile(widget, row, column, width, height));
+                break;
+            }
+        }
+
+        return tiles;
+    }
 
     /// <summary>
     /// The rows Home shows, top to bottom: a full-width widget alone, two half-width widgets that
