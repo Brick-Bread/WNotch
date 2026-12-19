@@ -869,7 +869,7 @@ dotnet build
 dotnet run --project src/Notch.App -- --plugin=samples/BreakReminder/bin/Debug/net10.0 --pin-open --tab=plugins
 ```
 
-Useful flags to combine with it (see the README for all of them):
+Useful flags to combine with it (see [Building and releasing](building.md) for all of them):
 
 | Flag | Effect |
 |---|---|
