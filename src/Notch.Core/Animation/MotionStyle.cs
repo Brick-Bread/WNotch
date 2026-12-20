@@ -30,10 +30,10 @@ public sealed record MotionTuning(
     double ContentBlur,
     double ContentRise)
 {
-    /// <summary>The speeds offered in Settings, as percentages of the style's own pace.</summary>
-    public static readonly IReadOnlyList<int> Speeds = [70, 100, 140, 200];
-
+    /// <summary>The slowest, usual and fastest speeds, as percentages of the style's own pace.</summary>
+    public const int MinSpeed = 50;
     public const int DefaultSpeed = 100;
+    public const int MaxSpeed = 250;
 
     /// <summary>
     /// The same motion at <paramref name="percent"/> of its pace: springs answer sooner and fades are shorter when
@@ -41,7 +41,7 @@ public sealed record MotionTuning(
     /// </summary>
     public MotionTuning AtSpeed(int percent)
     {
-        double factor = Math.Clamp(percent, 50, 250) / 100.0;
+        double factor = Math.Clamp(percent, MinSpeed, MaxSpeed) / 100.0;
         (double, double) Faster((double Response, double Damping) spring) => (spring.Response / factor, spring.Damping);
         return this with
         {

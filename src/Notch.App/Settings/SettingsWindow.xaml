@@ -218,15 +218,14 @@
                                         <ComboBoxItem Content="Gentle (slow, less movement)" />
                                     </ComboBox>
                                 </DockPanel>
-                                <DockPanel Style="{StaticResource Row}">
+                                <DockPanel Style="{StaticResource Row}" LastChildFill="True"
+                                           ToolTip="How quickly the notch opens, closes and changes size, and how quickly its content fades in. 100% is the animation's own pace.">
                                     <TextBlock Text="Animation speed" Style="{StaticResource RowLabel}" />
-                                    <ComboBox x:Name="AnimationSpeed" DockPanel.Dock="Right" Width="260"
-                                              ToolTip="How quickly the notch opens, closes and changes size, and how quickly its content fades in.">
-                                        <ComboBoxItem Content="Slower" />
-                                        <ComboBoxItem Content="Normal" />
-                                        <ComboBoxItem Content="Faster" />
-                                        <ComboBoxItem Content="Fastest" />
-                                    </ComboBox>
+                                    <TextBlock x:Name="AnimationSpeedText" DockPanel.Dock="Right" Width="44" TextAlignment="Right"
+                                               VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"
+                                               Typography.NumeralAlignment="Tabular" />
+                                    <Slider x:Name="AnimationSpeed" TickFrequency="10" IsSnapToTickEnabled="True"
+                                            SmallChange="10" LargeChange="50" VerticalAlignment="Center" Margin="40,0,0,0" />
                                 </DockPanel>
                                 <DockPanel Style="{StaticResource Row}">
                                     <TextBlock Text="Accent" Style="{StaticResource RowLabel}" />

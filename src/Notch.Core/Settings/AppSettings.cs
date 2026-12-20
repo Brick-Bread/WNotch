@@ -238,7 +238,7 @@ public sealed class AppSettings
     /// <summary>How the notch moves as it opens, closes and changes size.</summary>
     public Animation.MotionStyle Motion { get; set; } = Animation.MotionStyle.Smooth;
 
-    /// <summary>How fast it does, as a percentage of the style's own pace; see <see cref="Animation.MotionTuning.Speeds"/>.</summary>
+    /// <summary>How fast it does, as a percentage of the style's own pace, from <see cref="Animation.MotionTuning.MinSpeed"/> to <see cref="Animation.MotionTuning.MaxSpeed"/>.</summary>
     public int AnimationSpeed { get; set; } = Animation.MotionTuning.DefaultSpeed;
 
     /// <summary>Show the info strip: segments such as the clock and weather beside the pill's activity, between dividers.</summary>
