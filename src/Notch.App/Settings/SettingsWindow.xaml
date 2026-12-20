@@ -224,8 +224,9 @@
                                     <TextBlock x:Name="AnimationSpeedText" DockPanel.Dock="Right" Width="44" TextAlignment="Right"
                                                VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"
                                                Typography.NumeralAlignment="Tabular" />
-                                    <Slider x:Name="AnimationSpeed" TickFrequency="10" IsSnapToTickEnabled="True"
-                                            SmallChange="10" LargeChange="50" VerticalAlignment="Center" Margin="40,0,0,0" />
+                                    <!-- Free, not snapping: any whole percentage, the arrow keys a percent at a time. -->
+                                    <Slider x:Name="AnimationSpeed" SmallChange="1" LargeChange="10"
+                                            VerticalAlignment="Center" Margin="40,0,0,0" />
                                 </DockPanel>
                                 <DockPanel Style="{StaticResource Row}">
                                     <TextBlock Text="Accent" Style="{StaticResource RowLabel}" />
