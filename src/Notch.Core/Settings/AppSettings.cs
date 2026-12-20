@@ -235,6 +235,9 @@ public sealed class AppSettings
     /// <summary>Names of the apps whose notifications are shown. Empty means all of them.</summary>
     public List<string> MirroredApps { get; set; } = [];
 
+    /// <summary>The open notch's pages: which tabs show and in what order; see <see cref="Shell.NotchPages"/>.</summary>
+    public List<Shell.NotchPageSetting> Pages { get; set; } = Shell.NotchPages.Defaults();
+
     /// <summary>How the notch moves as it opens, closes and changes size.</summary>
     public Animation.MotionStyle Motion { get; set; } = Animation.MotionStyle.Smooth;
 

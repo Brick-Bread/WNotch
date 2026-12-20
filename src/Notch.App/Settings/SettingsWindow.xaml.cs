@@ -120,6 +120,8 @@ public partial class SettingsWindow : Window
         AnimationSpeed.Maximum = Notch.Core.Animation.MotionTuning.MaxSpeed;
         AnimationSpeed.ValueChanged += (_, _) => AnimationSpeedText.Text = $"{AnimationSpeed.Value:0}%";
         AnimationSpeed.Value = Math.Clamp(settings.AnimationSpeed, Notch.Core.Animation.MotionTuning.MinSpeed, Notch.Core.Animation.MotionTuning.MaxSpeed);
+        _pages = Notch.Core.Shell.NotchPages.Normalize(settings.Pages);
+        ShowPages();
         PillInfoStrip.IsChecked = settings.PillInfoStrip;
         PillSeparators.SelectedIndex = (int)settings.PillSeparators;
         _pillSegments = Notch.Core.Shell.PillInfo.Normalize(settings.PillSegments);
@@ -542,6 +544,7 @@ public partial class SettingsWindow : Window
         _settings.ShowCapsLock = ShowCapsLock.IsChecked == true;
         _settings.Motion = (Notch.Core.Animation.MotionStyle)Math.Max(0, Motion.SelectedIndex);
         _settings.AnimationSpeed = (int)Math.Round(AnimationSpeed.Value);
+        _settings.Pages = Notch.Core.Shell.NotchPages.Normalize(_pages);
         _settings.PillInfoStrip = PillInfoStrip.IsChecked == true;
         _settings.PillSeparators = (Notch.Core.Shell.PillSeparators)Math.Max(0, PillSeparators.SelectedIndex);
         _settings.PillSegments = Notch.Core.Shell.PillInfo.Normalize(_pillSegments);

@@ -82,7 +82,8 @@ public partial class NotchWindow
     internal void SeedDemoClipboard()
     {
         _clipboardDemo = true;
-        TabClipboard.Visibility = Visibility.Visible;
+        _clipboardTabAvailable = true;
+        UpdateTabs();
         DateTime now = DateTime.Now;
         _clipboard.AddText("git rebase --onto main feature~3 feature", now.AddMinutes(-1), "WindowsTerminal");
         Notch.Core.Clipboard.ClipboardItem? pinned = _clipboard.AddText("Thanks for getting back to me. I'll send the report over by Friday.", now.AddMinutes(-8), "Outlook");

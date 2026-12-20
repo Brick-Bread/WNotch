@@ -48,7 +48,8 @@ public partial class NotchWindow
     private void ApplyClipboardSetting()
     {
         bool want = _settings.ClipboardHistory;
-        TabClipboard.Visibility = want ? Visibility.Visible : Visibility.Collapsed;
+        _clipboardTabAvailable = want;
+        UpdateTabs();
 
         if (want && !_clipboardRegistered && _hwnd != 0)
         {

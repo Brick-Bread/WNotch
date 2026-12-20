@@ -40,7 +40,8 @@ public partial class NotchWindow
         PluginCardRow[] rows = [.. _pluginCards.Snapshot().Select(e => new PluginCardRow(e.Card))];
         PluginCards.ItemsSource = rows;
         _pluginCardCount = rows.Length;
-        TabPlugins.Visibility = rows.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _pluginsTabAvailable = rows.Length > 0;
+        UpdateTabs();
         foreach (HomeView view in HomeViewsOf<PluginCardView>())
         {
             view.Refresh();

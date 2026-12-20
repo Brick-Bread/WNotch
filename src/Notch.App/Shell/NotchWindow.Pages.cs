@@ -228,6 +228,9 @@ public partial class NotchWindow
             _pageTabs[key] = tab;
             TabStrip.Children.Add(tab);
         }
+
+        // In the user's order, and hidden if the user hid it.
+        UpdateTabs();
     }
 
     /// <summary>

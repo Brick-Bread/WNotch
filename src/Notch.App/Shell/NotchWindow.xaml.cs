@@ -143,6 +143,8 @@ public partial class NotchWindow : Window
         InitializeDeadlines(deadlines);
         InitializePillMotion();
         _settings.PillSegments = PillInfo.Normalize(_settings.PillSegments);
+        _settings.Pages = NotchPages.Normalize(_settings.Pages);
+        UpdateTabs();
 
         Shape idle = ShapeFor(NotchMode.Idle);
         _animator = new NotchAnimator(idle.Width, idle.Height, idle.Radius);
@@ -442,6 +444,8 @@ public partial class NotchWindow : Window
         ShowTerminalLaunchers();
 
         ResetInfoStrip();
+        _settings.Pages = NotchPages.Normalize(_settings.Pages);
+        UpdateTabs();
         _animator.Tuning = MotionTuning.For(_settings.Motion, _settings.AnimationSpeed);
 
         // Switching the pill's deadline back on, or a new threshold, publishes it afresh.

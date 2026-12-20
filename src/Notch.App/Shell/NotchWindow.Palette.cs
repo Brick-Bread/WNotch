@@ -335,12 +335,13 @@ public partial class NotchWindow
             entries.Add(new PaletteEntry($"Complete deadline: {deadline.Title}", $"Deadline · {left}", "done finish tick due", () => _deadlines.Complete(deadline.Id), Notch.Core.Deadlines.DeadlineActivities.Glyph));
         }
 
-        foreach ((string title, string tab) in new[] { ("Home", "home"), ("Terminal", "terminal"), ("Stats", "stats"), ("Shelf", "shelf") })
+        foreach ((string title, string tab) in new[] { ("Home", "home"), ("Terminal", "terminal"), ("Stats", "stats"), ("Shelf", "shelf") }
+            .Where(t => Notch.Core.Shell.NotchPages.IsShown(_settings.Pages, t.Item2)))
         {
             entries.Add(new PaletteEntry($"Open {title}", "Tab", null, () => OpenOnTab(tab)));
         }
 
-        if (_settings.ClipboardHistory)
+        if (TabClipboard.Visibility == Visibility.Visible)
         {
             entries.Add(new PaletteEntry("Open Clipboard", "Tab", "copied history paste", () => OpenOnTab("clipboard")));
         }
@@ -350,7 +351,7 @@ public partial class NotchWindow
             entries.Add(new PaletteEntry("Open Plugins", "Tab", null, () => OpenOnTab("plugins")));
         }
 
-        foreach ((string key, RadioButton tab) in _pageTabs.Select(p => (p.Key.PageId, p.Value)))
+        foreach ((string key, RadioButton tab) in _pageTabs.Where(p => p.Value.Visibility == Visibility.Visible).Select(p => (p.Key.PageId, p.Value)))
         {
             RadioButton page = tab;
             entries.Add(new PaletteEntry($"Open {page.Content}", "Plugin page", key, () =>

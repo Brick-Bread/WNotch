@@ -235,6 +235,16 @@
                                 </DockPanel>
                             </StackPanel>
                         </Border>
+
+                        <TextBlock Text="PAGES" Style="{StaticResource Heading}" />
+                        <Border Style="{StaticResource Group}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Help}" Margin="0,0,0,6"
+                                           Text="Tick the pages you want in the open notch and put them in order; their tabs follow it. Home always stays. Plugin pages show while their plugin runs." />
+                                <!-- One row per page: a tick box and up and down buttons, added in code. -->
+                                <StackPanel x:Name="PageList" />
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
 
                     <!-- Pill -->
