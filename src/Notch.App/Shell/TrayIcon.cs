@@ -1,3 +1,5 @@
+using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows.Controls;
 using H.NotifyIcon;
 using Notch.Core.Settings;
@@ -40,7 +42,7 @@ internal static class TrayIcon
         var icon = new TaskbarIcon
         {
             ToolTipText = "Notch",
-            Icon = DrawIcon(),
+            Icon = LoadIcon(),
             ContextMenu = new ContextMenu { Items = { settingsItem, themeItem, new Separator(), quitItem } },
         };
         icon.TrayLeftMouseUp += (_, _) => openSettings();
@@ -50,24 +52,18 @@ internal static class TrayIcon
         return icon;
     }
 
-    private static Drawing.Icon DrawIcon()
+    private static Drawing.Icon LoadIcon()
     {
-        using var bitmap = new Drawing.Bitmap(32, 32);
-        using (Drawing.Graphics g = Drawing.Graphics.FromImage(bitmap))
-        using (var path = new Drawing.Drawing2D.GraphicsPath())
-        using (var outline = new Drawing.Pen(Drawing.Color.White, 2))
-        {
-            g.SmoothingMode = Drawing.Drawing2D.SmoothingMode.AntiAlias;
-
-            // A pill: two half circles joined by straight edges.
-            path.AddArc(2, 9, 14, 14, 90, 180);
-            path.AddArc(16, 9, 14, 14, 270, 180);
-            path.CloseFigure();
-
-            g.FillPath(Drawing.Brushes.Black, path);
-            g.DrawPath(outline, path);
-        }
-
-        return Drawing.Icon.FromHandle(bitmap.GetHicon());
+        // tray.ico holds a pill at each tray size; take the one the taskbar shows at the current scale
+        // rather than letting Windows shrink a big one.
+        int size = GetSystemMetrics(SmCxSmIcon);
+        using Stream stream = typeof(TrayIcon).Assembly.GetManifestResourceStream("Notch.tray.ico")
+            ?? throw new InvalidOperationException("The tray icon is missing from the assembly.");
+        return new Drawing.Icon(stream, size > 0 ? size : 16, size > 0 ? size : 16);
     }
+
+    private const int SmCxSmIcon = 49;
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int index);
 }

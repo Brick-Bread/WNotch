@@ -8,6 +8,8 @@
     <AssemblyName>Notch</AssemblyName>
     <RootNamespace>Notch.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Drawn by Assets/make_icons.py. WPF windows without an Icon of their own take this one too. -->
+    <ApplicationIcon>Assets\notch.ico</ApplicationIcon>
     <!-- Notch.Hook.exe is published into the same folder with the same runtime settings; see release.yml. -->
     <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
   </PropertyGroup>
@@ -49,6 +51,8 @@
     <Content Include="Assets\sounds\**" CopyToOutputDirectory="PreserveNewest" />
     <!-- Inter, the font used when SF Pro is not installed (Themes/Design.xaml). -->
     <Resource Include="Assets\Fonts\*.ttf" />
+    <!-- The tray icon; see TrayIcon. -->
+    <EmbeddedResource Include="Assets\tray.ico" LogicalName="Notch.tray.ico" />
   </ItemGroup>
 
 </Project>

@@ -10,6 +10,8 @@
     <AssemblyName>Notch.Setup</AssemblyName>
     <RootNamespace>Notch.Setup</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- The same icon as Notch.exe. -->
+    <ApplicationIcon>..\Notch.App\Assets\notch.ico</ApplicationIcon>
     <ImplicitUsings>disable</ImplicitUsings>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <DebugType>none</DebugType>
