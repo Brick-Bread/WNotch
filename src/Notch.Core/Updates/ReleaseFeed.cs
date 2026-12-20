@@ -15,6 +15,45 @@ public static class ReleaseFeed
     /// <summary>GitHub's "latest release" endpoint: never a draft or a pre-release.</summary>
     public const string LatestReleaseUrl = "https://api.github.com/repos/" + Repository + "/releases/latest";
 
+    /// <summary>
+    /// The API's address for one release, by its tag. Asked for the tag the latest-release redirect gave, rather than for
+    /// "latest", which GitHub's API keeps cached for a while after a release and can still name the one before.
+    /// </summary>
+    public static string ReleaseUrl(string tag) => $"https://api.github.com/repos/{Repository}/releases/tags/{Uri.EscapeDataString(tag)}";
+
+    /// <summary>
+    /// The installer among the files a release's own page lists (<see cref="GitHubReleases.AssetsFromPageAsync"/>),
+    /// for when GitHub's API cannot be asked. The page gives each file's digest but not its size.
+    /// </summary>
+    public static ReleaseInfo? FromAssets(string tag, IEnumerable<ReleaseAsset> assets)
+    {
+        if (!TryParseVersion(tag, out Version? version))
+        {
+            return null;
+        }
+
+        ReleaseAsset[] files = [.. assets];
+        foreach (string prefix in new[] { UpdatePrefix, InstallerPrefix })
+        foreach (ReleaseAsset asset in files)
+        {
+            if (!asset.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                || !asset.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                || !asset.Url.StartsWith(TrustedDownloadPrefix, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            string? sha256 = asset.Digest is { } digest && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)
+                ? digest["sha256:".Length..].ToLowerInvariant()
+                : null;
+            string? signature = files.FirstOrDefault(a => a.Name.Equals(asset.Name + ".sig", StringComparison.OrdinalIgnoreCase)
+                && a.Url.StartsWith(TrustedDownloadPrefix, StringComparison.Ordinal))?.Url;
+            return new ReleaseInfo(version, tag, asset.Url, 0, sha256, signature);
+        }
+
+        return null;
+    }
+
     // An update is an executable that gets run unattended, so it is only ever taken from
     // this repository's own release downloads.
     private const string TrustedDownloadPrefix = "https://github.com/" + Repository + "/releases/download/";

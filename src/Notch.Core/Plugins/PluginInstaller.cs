@@ -12,6 +12,9 @@ public sealed partial record PluginSource(string Owner, string Repository)
 {
     public string LatestReleaseUrl => $"https://api.github.com/repos/{Owner}/{Repository}/releases/latest";
 
+    /// <summary>The API's address for one release, by its tag.</summary>
+    public string ReleaseUrl(string tag) => $"https://api.github.com/repos/{Owner}/{Repository}/releases/tags/{Uri.EscapeDataString(tag)}";
+
     /// <summary>Reads "owner/repo" or a github.com link to the repository or anything inside it.</summary>
     public static PluginSource? Parse(string text)
     {
@@ -200,11 +203,14 @@ public sealed class PluginInstaller(HttpClient http, string pluginsDirectory, Fu
             return await FindPackageOnPageAsync(repository, cancellation);
         }
 
+        // The latest tag from the redirect, then that very release from the API: its "latest" can lag a new release.
+        string tag = await Updates.GitHubReleases.LatestTagAsync(redirects, repository.Owner, repository.Repository, "Notch-Plugins", cancellation)
+            ?? throw new HttpRequestException("No release", null, HttpStatusCode.NotFound);
         string answer;
         try
         {
             // Cached, and asked again with If-None-Match, so a repeat costs nothing against GitHub's limit.
-            answer = await Updates.GitHubReleases.GetApiAsync(http, repository.LatestReleaseUrl, "Notch-Plugins", cancellation);
+            answer = await Updates.GitHubReleases.GetApiAsync(http, repository.ReleaseUrl(tag), "Notch-Plugins", cancellation);
         }
         catch (HttpRequestException e) when (e is Updates.GitHubLimitException || e.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
         {
@@ -214,7 +220,7 @@ public sealed class PluginInstaller(HttpClient http, string pluginsDirectory, Fu
         try
         {
             JsonNode? release = JsonNode.Parse(answer);
-            string tag = (string?)release?["tag_name"] ?? "";
+            tag = (string?)release?["tag_name"] ?? tag;
             Package[] packages = [.. (release?["assets"] as JsonArray ?? [])
                 .Select(asset => new Package(
                     tag,

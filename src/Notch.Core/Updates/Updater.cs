@@ -20,8 +20,20 @@ public sealed class Updater(HttpClient http, string? signingKey = UpdateSigning.
             return null;
         }
 
-        // Something newer: the API says where its installer is, and its size and digest to check it against.
-        ReleaseInfo? release = ReleaseFeed.Parse(await GitHubReleases.GetApiAsync(http, ReleaseFeed.LatestReleaseUrl, "Notch-Updater", cancellation));
+        // Something newer: where its installer is, and its size and digest to check it against. Asked for this very tag:
+        // the API's "latest" can still name the release before for a while after one is published.
+        ReleaseInfo? release;
+        try
+        {
+            release = ReleaseFeed.Parse(await GitHubReleases.GetApiAsync(http, ReleaseFeed.ReleaseUrl(tag), "Notch-Updater", cancellation));
+        }
+        catch (HttpRequestException e) when (e is GitHubLimitException || e.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.TooManyRequests)
+        {
+            release = null;
+        }
+
+        // The API's limit used up, or no answer to use: the release's own page lists the same files, with digests.
+        release ??= ReleaseFeed.FromAssets(tag, await GitHubReleases.AssetsFromPageAsync(http, repository[0], repository[1], tag, "Notch-Updater", cancellation));
         return release is not null && ReleaseFeed.IsNewer(release, current) ? release : null;
     }
 

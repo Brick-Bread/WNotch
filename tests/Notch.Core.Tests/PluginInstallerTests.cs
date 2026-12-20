@@ -139,7 +139,8 @@ public sealed class PluginInstallerTests : IDisposable
     {
         using var http = new HttpClient(new StubHandler(_ => """{ "tag_name": "v1.0.0", "assets": [] }"""));
 
-        var e = await Assert.ThrowsAsync<PluginLoadException>(() => new PluginInstaller(http, _plugins).InstallAsync("acme/hello"));
+        var e = await Assert.ThrowsAsync<PluginLoadException>(
+            () => new PluginInstaller(http, _plugins, null, new HttpClient(new UpdateTests.RedirectHandler("v1.0.0"))).InstallAsync("acme/hello"));
 
         Assert.Contains("no .zip", e.Message);
     }
@@ -149,7 +150,9 @@ public sealed class PluginInstallerTests : IDisposable
     {
         using var http = new HttpClient(new StubHandler(_ => HttpStatusCode.NotFound));
 
-        var e = await Assert.ThrowsAsync<PluginLoadException>(() => new PluginInstaller(http, _plugins).InstallAsync("acme/hello"));
+        // Neither the release redirect nor the API know it.
+        var e = await Assert.ThrowsAsync<PluginLoadException>(
+            () => new PluginInstaller(http, _plugins, null, new HttpClient(new UpdateTests.RedirectHandler("v1.0.0"))).InstallAsync("acme/missing"));
 
         Assert.Contains("was not found", e.Message);
     }
@@ -183,7 +186,7 @@ public sealed class PluginInstallerTests : IDisposable
             """;
         var http = new HttpClient(new StubHandler(url => url switch
         {
-            "https://api.github.com/repos/acme/hello/releases/latest" => HttpStatusCode.Forbidden,
+            "https://api.github.com/repos/acme/hello/releases/tags/v1.0.0" => HttpStatusCode.Forbidden,
             "https://github.com/acme/hello/releases/expanded_assets/v1.0.0" => page,
             Download => zip,
             _ => HttpStatusCode.NotFound,
@@ -203,7 +206,7 @@ public sealed class PluginInstallerTests : IDisposable
         string page = $"""<a href="/acme/hello/releases/download/v1.0.0/hello.zip">hello.zip</a> sha256:{new string('b', 64)}""";
         var http = new HttpClient(new StubHandler(url => url switch
         {
-            "https://api.github.com/repos/acme/hello/releases/latest" => HttpStatusCode.Forbidden,
+            "https://api.github.com/repos/acme/hello/releases/tags/v1.0.0" => HttpStatusCode.Forbidden,
             "https://github.com/acme/hello/releases/expanded_assets/v1.0.0" => page,
             Download => zip,
             _ => HttpStatusCode.NotFound,
@@ -313,7 +316,7 @@ public sealed class PluginInstallerTests : IDisposable
 
         var http = new HttpClient(new StubHandler(url => url switch
         {
-            "https://api.github.com/repos/acme/hello/releases/latest" => release,
+            "https://api.github.com/repos/acme/hello/releases/tags/v1.0.0" => release,
             Download => zip,
             _ => HttpStatusCode.NotFound,
         }));

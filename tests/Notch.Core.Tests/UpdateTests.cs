@@ -91,6 +91,41 @@ public class UpdateTests
     }
 
     [Fact]
+    public async Task Check_asks_for_the_release_the_redirect_named_not_latest()
+    {
+        var asked = new List<string>();
+        using var http = new HttpClient(new StubHandler(url =>
+        {
+            asked.Add(url);
+
+            // GitHub's "latest" still names the release before; the tag's own address has the new one.
+            return url.EndsWith("/releases/latest", StringComparison.Ordinal) ? ReleaseJson(tag: "v0.1.0") : ReleaseJson();
+        }));
+        using var redirects = new HttpClient(new RedirectHandler("v0.2.0"));
+
+        ReleaseInfo? release = await new Updater(http, redirects: redirects).CheckAsync(new Version(0, 1, 0));
+
+        Assert.Equal("v0.2.0", release?.Tag);
+        Assert.Equal(["https://api.github.com/repos/Brick-Bread/WNotch/releases/tags/v0.2.0"], asked);
+    }
+
+    [Fact]
+    public async Task Check_reads_the_release_page_when_the_api_refuses()
+    {
+        string page = $"""<a href="/Brick-Bread/WNotch/releases/download/v0.2.0/Notch-Setup-0.2.0.exe">x</a> {Sha256(Installer)}""";
+        using var http = new HttpClient(new StatusHandler(url => url.Contains("api.github.com", StringComparison.Ordinal)
+            ? (HttpStatusCode.Forbidden, "")
+            : (HttpStatusCode.OK, page)));
+        using var redirects = new HttpClient(new RedirectHandler("v0.2.0"));
+
+        ReleaseInfo? release = await new Updater(http, redirects: redirects).CheckAsync(new Version(0, 1, 0));
+
+        Assert.NotNull(release);
+        Assert.Equal("https://github.com/Brick-Bread/WNotch/releases/download/v0.2.0/Notch-Setup-0.2.0.exe", release.InstallerUrl);
+        Assert.Equal(Sha256(Installer)["sha256:".Length..], release.Sha256);
+    }
+
+    [Fact]
     public async Task Check_asks_the_api_only_when_there_is_something_newer()
     {
         int apiCalls = 0;
@@ -172,6 +207,15 @@ public class UpdateTests
             return Task.FromResult(path.EndsWith("/releases/latest", StringComparison.Ordinal) && !path.Contains("missing", StringComparison.Ordinal)
                 ? new HttpResponseMessage(HttpStatusCode.Found) { Headers = { Location = new Uri(request.RequestUri, path.Replace("/latest", "/tag/" + tag, StringComparison.Ordinal)) } }
                 : new HttpResponseMessage(HttpStatusCode.NotFound));
+        }
+    }
+
+    private sealed class StatusHandler(Func<string, (HttpStatusCode Status, string Body)> respond) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            (HttpStatusCode status, string body) = respond(request.RequestUri!.ToString());
+            return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body) });
         }
     }
 
