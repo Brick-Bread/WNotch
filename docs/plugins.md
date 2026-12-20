@@ -181,7 +181,7 @@ Notch reads the manifest to list a plugin in Settings before running any of its 
 | `id` | yes | Unique, permanent identifier. Lowercase letters and digits in groups separated by `.` or `-`, at most 64 characters, e.g. `yourname.build-status`. Prefix it with your name to avoid clashes. It names the plugin's data folder, so changing it loses the plugin's settings. |
 | `name` | yes | Shown in Settings. |
 | `assembly` | yes | File name of the plugin's `.dll`, in the same folder. No paths. |
-| `apiVersion` | yes | The plugin API version the plugin was written for. Currently `12`. See [Compatibility](#compatibility). |
+| `apiVersion` | yes | The plugin API version the plugin was written for. Currently `13`. See [Compatibility](#compatibility). |
 | `version` | no | The plugin's own version, shown in Settings. |
 | `author` | no | Shown in the plugin's tooltip in Settings. |
 | `description` | no | Shown in the plugin's tooltip in Settings. |
@@ -547,6 +547,7 @@ host.Pages.Open("server");
 |---|---|
 | `Id` | Required. Identifies the page within your plugin. `Set` with the same id replaces the page and keeps its console. |
 | `Title` | Required. The tab's name; keep it short. |
+| `Glyph` | A Segoe Fluent Icons character for the tab where tabs are icons: the dock at the bottom of a notch that sits in the taskbar, with `Title` as its tooltip. Null shows the title's first letter. API 13. |
 | `Stats` | Up to eight `PluginStat`s (`Label`, `Value`, `Detail`, `Progress`, `Color`, like a card). |
 | `Input` | Shows an input line under the console and is called with each line the user submits (Enter or the Send button; Up and Down recall earlier lines). Null makes the console read-only. Runs on a background thread. |
 | `InputHint` | Greyed text in the empty input line. |
@@ -611,7 +612,7 @@ host.Pages.Set(new PluginPage
 
 ### Drawing a page yourself
 
-For a layout blocks cannot make, such as a list on the left and the open item on the right, set `View` on the page (API 9). It works like a widget's `View` (see [Widgets](#widgets-the-home-tab)): a function that returns a `System.Windows.FrameworkElement`, called on the UI thread when the page is first shown and again when you set the page with a different function. The element fills the page below its top row, in place of the figures, list, blocks and console; `Back`, `Status`, `Actions` and `Input` still work around it. The area is about 880 by 500 device-independent pixels, so let the element stretch rather than fixing its size. A click in one of its text boxes gives the notch the keyboard, as on Home, and the notch gives it back when the box loses focus.
+For a layout blocks cannot make, such as a list on the left and the open item on the right, set `View` on the page (API 9). It works like a widget's `View` (see [Widgets](#widgets-the-home-tab)): a function that returns a `System.Windows.FrameworkElement`, called on the UI thread when the page is first shown and again when you set the page with a different function. The element fills the page below its top row, in place of the figures, list, blocks and console; `Back`, `Status`, `Actions` and `Input` still work around it. The open notch is as wide as the closed pill was (600 to 920 device-independent pixels) and about 500 tall, so let the element stretch rather than fixing its size. A click in one of its text boxes gives the notch the keyboard, as on Home, and the notch gives it back when the box loses focus.
 
 ```csharp
 var desk = new DeskView();                 // your own UserControl
@@ -1050,6 +1051,7 @@ The plugin API is `Notch.Core.Plugins` plus the types in `Notch.Core.Activities`
 | 10 | `ActivityTier.Glance` and `Activity.Order`: figures from any number of plugins side by side in the pill. |
 | 11 | `IPluginHost.Deadlines`: deadlines shown with the user's own, in the pill, with alerts and on the Deadlines widget. |
 | 12 | Custom closed views: `Activity.PillView`, `PillWidth`, `PillEntrance` and `PillEffect`. `IPluginHost.Pill`: segments in the info strip. Glows: `Accent`, `Motion` (`GlowMotion`), `Keyframes`, `Period`, and the `Heartbeat` and `Custom` patterns. |
+| 13 | `PluginPage.Glyph`: the page's icon in the dock. |
 
 ## Troubleshooting
 

@@ -82,7 +82,8 @@ public partial class NotchWindow
         // learn of it in the next layout pass. Run that first, or the measure below would give the old height.
         UpdateLayout();
         HomePanel.Measure(new Size(width, double.PositiveInfinity));
-        double tabs = Math.Max(24, TabStrip.DesiredSize.Height);
+        NavBar.Measure(new Size(width, double.PositiveInfinity));
+        double tabs = Math.Max(24, NavBar.DesiredSize.Height);
         double height = Math.Ceiling(14 + tabs + HomePanel.DesiredSize.Height + 18);
 
         double limit = MaxHomeHeight;

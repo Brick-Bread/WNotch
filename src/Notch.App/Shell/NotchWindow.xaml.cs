@@ -146,7 +146,7 @@ public partial class NotchWindow : Window
 
         Shape idle = ShapeFor(NotchMode.Idle);
         _animator = new NotchAnimator(idle.Width, idle.Height, idle.Radius);
-        _animator.Tuning = MotionTuning.For(settings.Motion);
+        _animator.Tuning = MotionTuning.For(settings.Motion, settings.AnimationSpeed);
         _animator.Frame += ApplyShape;
         _animator.Settled += ShrinkWindowWhenClear;
         ApplyShape();
@@ -238,6 +238,13 @@ public partial class NotchWindow : Window
     private Shape ShapeFor(NotchMode mode)
     {
         Shape shape = BaseShapeFor(mode);
+
+        // The tabs' fixed heights were made for the row of tabs; the dock is a little taller. Home measures its own.
+        if (mode == NotchMode.Expanded && DockNavigation && _tab != NotchTab.Home)
+        {
+            shape = shape with { Height = shape.Height + DockExtraHeight };
+        }
+
         return shape with { Radius = shape.Radius * ThemeManager.IslandRadiusScale };
     }
 
@@ -435,7 +442,7 @@ public partial class NotchWindow : Window
         ShowTerminalLaunchers();
 
         ResetInfoStrip();
-        _animator.Tuning = MotionTuning.For(_settings.Motion);
+        _animator.Tuning = MotionTuning.For(_settings.Motion, _settings.AnimationSpeed);
 
         // Switching the pill's deadline back on, or a new threshold, publishes it afresh.
         _deadlineShown = null;
@@ -540,6 +547,7 @@ public partial class NotchWindow : Window
         ExpandedLayer.HorizontalAlignment = horizontal;
         ExpandedLayer.VerticalAlignment = vertical;
         ExpandedLayer.Margin = bottom ? new Thickness(18, 0, 0, 18) : new Thickness(0, 14, 0, 0);
+        ApplyNavigation();
 
         ApplyShape();
     }

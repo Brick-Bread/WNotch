@@ -86,3 +86,26 @@ public class PillInfoTests
         }
     }
 }
+
+public class MotionSpeedTests
+{
+    [Fact]
+    public void Faster_answers_sooner_and_keeps_the_feel()
+    {
+        var normal = Notch.Core.Animation.MotionTuning.For(Notch.Core.Animation.MotionStyle.Bouncy);
+        var fast = normal.AtSpeed(200);
+
+        Assert.Equal(normal.GrowWidth.Response / 2, fast.GrowWidth.Response, precision: 6);
+        Assert.Equal(normal.GrowWidth.Damping, fast.GrowWidth.Damping);
+        Assert.Equal(normal.FadeScale / 2, fast.FadeScale, precision: 6);
+        Assert.Equal(normal, normal.AtSpeed(100));
+    }
+
+    [Fact]
+    public void Speeds_out_of_range_are_pulled_in()
+    {
+        var normal = Notch.Core.Animation.MotionTuning.For(Notch.Core.Animation.MotionStyle.Smooth);
+        Assert.Equal(normal.AtSpeed(250), normal.AtSpeed(9000));
+        Assert.Equal(normal.AtSpeed(50), normal.AtSpeed(1));
+    }
+}

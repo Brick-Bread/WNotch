@@ -142,28 +142,37 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <!-- A row of icons; a plugin's page adds its title after them. -->
-                <StackPanel x:Name="TabStrip" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
-                    <RadioButton x:Name="TabHome" Style="{DynamicResource TabButton}" FontFamily="{DynamicResource IconFont}" FontSize="13" Width="24" Padding="0" Content="&#xE80F;" ToolTip="Home" IsChecked="True" />
-                    <RadioButton x:Name="TabTerminal" Style="{DynamicResource TabButton}" FontFamily="{DynamicResource IconFont}" FontSize="13" Width="24" Padding="0" Content="&#xE756;" ToolTip="Terminal" />
-                    <RadioButton x:Name="TabStats" Style="{DynamicResource TabButton}" FontFamily="{DynamicResource IconFont}" FontSize="13" Width="24" Padding="0" Content="&#xE9D2;" ToolTip="Stats" />
-                    <RadioButton x:Name="TabShelf" Style="{DynamicResource TabButton}" FontFamily="{DynamicResource IconFont}" FontSize="13" Width="24" Padding="0" Content="&#xE7B8;" ToolTip="Shelf" />
-                    <!-- Only shown while the clipboard history is switched on in settings. -->
-                    <RadioButton x:Name="TabClipboard" Style="{DynamicResource TabButton}" FontFamily="{DynamicResource IconFont}" FontSize="13" Width="24" Padding="0" Content="&#xE77F;" ToolTip="Clipboard"
-                                 Visibility="Collapsed" />
-                    <!-- Only shown while a plugin has a card to put on it. -->
-                    <RadioButton x:Name="TabPlugins" Style="{DynamicResource TabButton}" FontFamily="{DynamicResource IconFont}" FontSize="13" Width="24" Padding="0" Content="&#xE71D;" ToolTip="Plugins"
-                                 Visibility="Collapsed" />
-                </StackPanel>
-                <!-- Only on Home: switches it into rearranging its widgets and back. -->
-                <Button x:Name="HomeEditButton" Style="{DynamicResource IconButton}" HorizontalAlignment="Right"
-                        VerticalAlignment="Center" Width="24" Height="24" FontSize="12" Margin="0,0,28,0"
-                        Foreground="{DynamicResource SecondaryTextBrush}" Content="&#xE70F;" ToolTip="Edit Home" />
-                <Button x:Name="OpenSettingsButton" Style="{DynamicResource IconButton}" HorizontalAlignment="Right"
-                        VerticalAlignment="Center" Width="24" Height="24" FontSize="13"
-                        Foreground="{DynamicResource SecondaryTextBrush}" Content="&#xE713;" ToolTip="Settings" />
+                <!-- The tabs, then the edit and settings buttons: a floating dock centred at the bottom (the default) or a
+                     row along the top. ApplyNavigation moves and restyles it; Grid.Row 0 is the top, 2 the bottom. -->
+                <Border x:Name="NavBar" Grid.Row="2" Panel.ZIndex="1">
+                    <DockPanel x:Name="NavRow" LastChildFill="False">
+                        <Button x:Name="OpenSettingsButton" DockPanel.Dock="Right" Style="{DynamicResource IconButton}"
+                                VerticalAlignment="Center" Width="24" Height="24" FontSize="13"
+                                Foreground="{DynamicResource SecondaryTextBrush}" Content="&#xE713;" ToolTip="Settings" />
+                        <!-- Only on Home: switches it into rearranging its widgets and back. -->
+                        <Button x:Name="HomeEditButton" DockPanel.Dock="Right" Style="{DynamicResource IconButton}"
+                                VerticalAlignment="Center" Width="24" Height="24" FontSize="12" Margin="0,0,4,0"
+                                Foreground="{DynamicResource SecondaryTextBrush}" Content="&#xE70F;" ToolTip="Edit Home" />
+                        <Border x:Name="NavDivider" DockPanel.Dock="Right" Width="1" Height="16" Margin="6,0,8,0" Opacity="0.3"
+                                Background="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" Visibility="Collapsed" />
+                        <!-- A row of icons; each plugin page adds a tab of its own. -->
+                        <StackPanel x:Name="TabStrip" DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                            <RadioButton x:Name="TabHome" Style="{DynamicResource TabButton}" FontFamily="{DynamicResource IconFont}" FontSize="13" Width="24" Padding="0" Content="&#xE80F;" ToolTip="Home" IsChecked="True" />
+                            <RadioButton x:Name="TabTerminal" Style="{DynamicResource TabButton}" FontFamily="{DynamicResource IconFont}" FontSize="13" Width="24" Padding="0" Content="&#xE756;" ToolTip="Terminal" />
+                            <RadioButton x:Name="TabStats" Style="{DynamicResource TabButton}" FontFamily="{DynamicResource IconFont}" FontSize="13" Width="24" Padding="0" Content="&#xE9D2;" ToolTip="Stats" />
+                            <RadioButton x:Name="TabShelf" Style="{DynamicResource TabButton}" FontFamily="{DynamicResource IconFont}" FontSize="13" Width="24" Padding="0" Content="&#xE7B8;" ToolTip="Shelf" />
+                            <!-- Only shown while the clipboard history is switched on in settings. -->
+                            <RadioButton x:Name="TabClipboard" Style="{DynamicResource TabButton}" FontFamily="{DynamicResource IconFont}" FontSize="13" Width="24" Padding="0" Content="&#xE77F;" ToolTip="Clipboard"
+                                         Visibility="Collapsed" />
+                            <!-- Only shown while a plugin has a card to put on it. -->
+                            <RadioButton x:Name="TabPlugins" Style="{DynamicResource TabButton}" FontFamily="{DynamicResource IconFont}" FontSize="13" Width="24" Padding="0" Content="&#xE71D;" ToolTip="Plugins"
+                                         Visibility="Collapsed" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
 
                 <!-- Home: the widgets the user chose, in rows of one or two. Laid out in code (NotchWindow.Home.cs).
                      Beneath the tab row: its scroller reaches up over the tabs for the media card's wash, and a

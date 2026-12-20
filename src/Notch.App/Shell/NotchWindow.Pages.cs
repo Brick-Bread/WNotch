@@ -13,6 +13,9 @@ public partial class NotchWindow
     private const int MaxHistory = 50;
 
     private readonly Dictionary<(string PluginId, string PageId), RadioButton> _pageTabs = [];
+
+    /// <summary>The page each tab is for, so the tabs can be drawn again when the dock comes or goes.</summary>
+    private readonly Dictionary<RadioButton, PluginPage> _pageTabPages = [];
     private readonly List<string> _inputHistory = [];
     private int _historyIndex;
     private (string PluginId, string PageId)? _pageKey;
@@ -198,6 +201,7 @@ public partial class NotchWindow
         foreach (var key in _pageTabs.Keys.Where(k => !wanted.Contains(k)).ToList())
         {
             TabStrip.Children.Remove(_pageTabs[key]);
+            _pageTabPages.Remove(_pageTabs[key]);
             _pageTabs.Remove(key);
         }
 
@@ -206,16 +210,16 @@ public partial class NotchWindow
             var key = (entry.PluginId, entry.Page.Id);
             if (_pageTabs.TryGetValue(key, out RadioButton? existing))
             {
-                existing.Content = entry.Page.Title;
+                ShowPageTab(existing, entry.Page);
                 continue;
             }
 
             var tab = new RadioButton
             {
                 Style = (Style)FindResource("TabButton"),
-                Content = entry.Page.Title,
                 Tag = key,
             };
+            ShowPageTab(tab, entry.Page);
             tab.Checked += (_, _) =>
             {
                 _pageKey = key;
@@ -223,6 +227,45 @@ public partial class NotchWindow
             };
             _pageTabs[key] = tab;
             TabStrip.Children.Add(tab);
+        }
+    }
+
+    /// <summary>
+    /// A plugin page's tab: its name along the top, or in the dock an icon (its glyph, else its name's first letter)
+    /// with the name as its tooltip.
+    /// </summary>
+    private void ShowPageTab(RadioButton tab, PluginPage page)
+    {
+        tab.ToolTip = page.Title;
+        _pageTabPages[tab] = page;
+        if (DockNavigation)
+        {
+            bool glyph = !string.IsNullOrWhiteSpace(page.Glyph);
+            tab.Content = glyph ? page.Glyph : page.Title.Trim() is { Length: > 0 } title ? char.ToUpperInvariant(title[0]).ToString() : "?";
+            if (glyph)
+            {
+                tab.SetResourceReference(FontFamilyProperty, "IconFont");
+            }
+            else
+            {
+                tab.ClearValue(FontFamilyProperty);
+            }
+
+            tab.FontWeight = FontWeights.SemiBold;
+            tab.Width = DockTabSize;
+            tab.Height = DockTabSize;
+            tab.Padding = new Thickness(0);
+            tab.FontSize = 13;
+        }
+        else
+        {
+            tab.Content = page.Title;
+            tab.ClearValue(FontFamilyProperty);
+            tab.ClearValue(FontWeightProperty);
+            tab.ClearValue(WidthProperty);
+            tab.ClearValue(HeightProperty);
+            tab.ClearValue(PaddingProperty);
+            tab.ClearValue(FontSizeProperty);
         }
     }
 

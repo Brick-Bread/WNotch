@@ -39,6 +39,12 @@ public sealed record PluginPage
     /// <summary>The tab's name. Keep it short.</summary>
     public required string Title { get; init; }
 
+    /// <summary>
+    /// A Segoe Fluent Icons character for the tab where tabs are icons (the dock at the bottom of the notch), with
+    /// <see cref="Title"/> as its tooltip. Null shows the title's first letter. API version 13.
+    /// </summary>
+    public string? Glyph { get; init; }
+
     /// <summary>One line under the tab names, e.g. a connection state. Null for none.</summary>
     public string? Status { get; init; }
 

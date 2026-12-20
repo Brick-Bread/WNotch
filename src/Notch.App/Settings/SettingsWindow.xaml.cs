@@ -116,6 +116,10 @@ public partial class SettingsWindow : Window
         ShowBluetooth.IsChecked = settings.ShowBluetooth;
         ShowCapsLock.IsChecked = settings.ShowCapsLock;
         Motion.SelectedIndex = (int)settings.Motion;
+        // The nearest of the offered speeds, for a value typed into settings.json by hand.
+        AnimationSpeed.SelectedIndex = Notch.Core.Animation.MotionTuning.Speeds
+            .Select((speed, index) => (Distance: Math.Abs(speed - settings.AnimationSpeed), index))
+            .MinBy(s => s.Distance).index;
         PillInfoStrip.IsChecked = settings.PillInfoStrip;
         _pillSegments = Notch.Core.Shell.PillInfo.Normalize(settings.PillSegments);
         ShowPillSegments();
@@ -536,6 +540,7 @@ public partial class SettingsWindow : Window
         _settings.ShowBluetooth = ShowBluetooth.IsChecked == true;
         _settings.ShowCapsLock = ShowCapsLock.IsChecked == true;
         _settings.Motion = (Notch.Core.Animation.MotionStyle)Math.Max(0, Motion.SelectedIndex);
+        _settings.AnimationSpeed = Notch.Core.Animation.MotionTuning.Speeds[Math.Clamp(AnimationSpeed.SelectedIndex, 0, Notch.Core.Animation.MotionTuning.Speeds.Count - 1)];
         _settings.PillInfoStrip = PillInfoStrip.IsChecked == true;
         _settings.PillSegments = Notch.Core.Shell.PillInfo.Normalize(_pillSegments);
         _settings.PillMaxWidth = Notch.Core.Shell.PillInfo.ClampMaxWidth((int)Math.Round(PillMaxWidth.Value));

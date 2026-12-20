@@ -219,6 +219,16 @@
                                     </ComboBox>
                                 </DockPanel>
                                 <DockPanel Style="{StaticResource Row}">
+                                    <TextBlock Text="Animation speed" Style="{StaticResource RowLabel}" />
+                                    <ComboBox x:Name="AnimationSpeed" DockPanel.Dock="Right" Width="260"
+                                              ToolTip="How quickly the notch opens, closes and changes size, and how quickly its content fades in.">
+                                        <ComboBoxItem Content="Slower" />
+                                        <ComboBoxItem Content="Normal" />
+                                        <ComboBoxItem Content="Faster" />
+                                        <ComboBoxItem Content="Fastest" />
+                                    </ComboBox>
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource Row}">
                                     <TextBlock Text="Accent" Style="{StaticResource RowLabel}" />
                                     <!-- One swatch per colour, added in code. -->
                                     <StackPanel x:Name="AccentSwatches" DockPanel.Dock="Right" Orientation="Horizontal" />

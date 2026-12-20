@@ -30,6 +30,32 @@ public sealed record MotionTuning(
     double ContentBlur,
     double ContentRise)
 {
+    /// <summary>The speeds offered in Settings, as percentages of the style's own pace.</summary>
+    public static readonly IReadOnlyList<int> Speeds = [70, 100, 140, 200];
+
+    public const int DefaultSpeed = 100;
+
+    /// <summary>
+    /// The same motion at <paramref name="percent"/> of its pace: springs answer sooner and fades are shorter when
+    /// faster. Their feel (overshoot, damping) stays. Clamped to 50..250.
+    /// </summary>
+    public MotionTuning AtSpeed(int percent)
+    {
+        double factor = Math.Clamp(percent, 50, 250) / 100.0;
+        (double, double) Faster((double Response, double Damping) spring) => (spring.Response / factor, spring.Damping);
+        return this with
+        {
+            GrowWidth = Faster(GrowWidth),
+            GrowHeight = Faster(GrowHeight),
+            ShrinkWidth = Faster(ShrinkWidth),
+            ShrinkHeight = Faster(ShrinkHeight),
+            Corners = Faster(Corners),
+            FadeScale = FadeScale / factor,
+        };
+    }
+
+    public static MotionTuning For(MotionStyle style, int speed) => For(style).AtSpeed(speed);
+
     public static MotionTuning For(MotionStyle style) => style switch
     {
         MotionStyle.Bouncy => new((0.38, 0.6), (0.46, 0.62), (0.36, 0.78), (0.3, 0.82), (0.3, 0.9), 1, 8, 10),
