@@ -18,9 +18,16 @@ namespace Notch.App.Shell;
 // going on, the segments alone make the resting pill.
 public partial class NotchWindow
 {
-    /// <summary>A divider: a gap, a one-pixel line, a gap.</summary>
+    /// <summary>A divider: a gap, a one-pixel line, a gap. With Spaces the line is left out and the gap kept.</summary>
     private const double InfoDividerGap = 10;
-    private const double InfoDividerRoom = (2 * InfoDividerGap) + 1;
+    private const double LinedDividerRoom = (2 * InfoDividerGap) + 1;
+
+    /// <summary>Stacked against the left, segments sit closer together.</summary>
+    private const double StackedDividerRoom = 12;
+
+    private PillSeparators Separators => _settings.PillSeparators;
+
+    private double InfoDividerRoom => Separators == PillSeparators.StackedLeft ? StackedDividerRoom : LinedDividerRoom;
 
     /// <summary>The pill's ends when the strip is all it shows: CompactLayer's margins plus a little room.</summary>
     private const double InfoBareSides = 8 + 12 + 6;
@@ -70,6 +77,8 @@ public partial class NotchWindow
     /// <param name="centre">The width the activity takes, or 0 when the pill has none.</param>
     private void ArrangeInfoStrip(NotchMode mode, Activity? top, double centre)
     {
+        StackPillLeft(InfoStripOn && Separators == PillSeparators.StackedLeft && mode is NotchMode.Compact or NotchMode.Idle, centre);
+
         // A HUD is brief and must read at once; the open notch has room for everything anyway.
         if (!InfoStripOn || mode is NotchMode.Peek or NotchMode.Expanded)
         {
@@ -117,7 +126,8 @@ public partial class NotchWindow
             widths.Add(width);
         }
 
-        PillLayout layout = PillInfo.Fit(widths, centre, InfoDividerRoom, centre > 0 ? 0 : InfoBareSides, InfoMaxWidth);
+        bool stacked = Separators == PillSeparators.StackedLeft;
+        PillLayout layout = PillInfo.Fit(widths, centre, InfoDividerRoom, centre > 0 ? 0 : InfoBareSides, InfoMaxWidth, split: !stacked);
         if (layout.Left.Count + layout.Right.Count == 0)
         {
             ClearInfoStrip(keepWidth: false);
@@ -126,7 +136,7 @@ public partial class NotchWindow
 
         string arrangement = string.Join(",", layout.Left.Select(i => $"{shown[i].Key}:{widths[i]}"))
             + "|" + string.Join(",", layout.Right.Select(i => $"{shown[i].Key}:{widths[i]}"))
-            + "|" + (centre > 0);
+            + "|" + (centre > 0) + "|" + Separators;
         _infoWidth = layout.Width;
 
         bool bare = centre <= 0;
@@ -194,19 +204,47 @@ public partial class NotchWindow
         InfoLeft.Visibility = InfoRight.Visibility = Visibility.Collapsed;
     }
 
-    private static Border Divider()
+    /// <summary>What goes between two segments: a thin line with a gap either side, or the gap alone.</summary>
+    private Border Divider()
     {
+        bool stacked = Separators == PillSeparators.StackedLeft;
         var line = new Border
         {
-            Width = 1,
+            Width = stacked ? StackedDividerRoom : 1,
             Height = 12,
-            Margin = new Thickness(InfoDividerGap, 0, InfoDividerGap, 0),
+            Margin = stacked ? new Thickness(0) : new Thickness(InfoDividerGap, 0, InfoDividerGap, 0),
             VerticalAlignment = VerticalAlignment.Center,
             Opacity = 0.32,
             IsHitTestVisible = false,
         };
-        line.SetResourceReference(Border.BackgroundProperty, "SecondaryTextBrush");
+        if (Separators == PillSeparators.Lines)
+        {
+            line.SetResourceReference(Border.BackgroundProperty, "SecondaryTextBrush");
+        }
+
         return line;
+    }
+
+    /// <summary>
+    /// Stacked against the left, the activity takes only the room it needs, right after the segments, and the pill's
+    /// spare room moves to its right end; its title still scrolls when it is longer than the room the activity has.
+    /// </summary>
+    private void StackPillLeft(bool stacked, double centre)
+    {
+        CompactTextColumn.Width = stacked ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
+        CompactSpareColumn.Width = stacked ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        GlanceRow.HorizontalAlignment = stacked ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+        if (!stacked || centre <= 0)
+        {
+            CompactText.ClearValue(MaxWidthProperty);
+            return;
+        }
+
+        CompactRight.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        Thickness ends = CompactLayer.Margin;
+        Thickness gap = CompactText.Margin;
+        double room = centre - ends.Left - ends.Right - CompactIcon.Width - gap.Left - gap.Right - CompactRight.DesiredSize.Width;
+        CompactText.MaxWidth = Math.Max(40, room);
     }
 
     /// <summary>Once a second: moves the segments on and, when one appeared, went or changed size, lays the pill out again.</summary>

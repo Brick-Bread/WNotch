@@ -277,6 +277,15 @@
                                                Text="Tick what to show. Higher in the list gets room first; the ones that fit are shown left to right in this order." />
                                     <!-- One row per segment: a tick box and up and down buttons, added in code. -->
                                     <StackPanel x:Name="PillSegmentList" Margin="0,0,0,4" />
+                                    <DockPanel Style="{StaticResource Row}">
+                                        <TextBlock Text="Separators" Style="{StaticResource RowLabel}" />
+                                        <ComboBox x:Name="PillSeparators" DockPanel.Dock="Right" Width="260"
+                                                  ToolTip="How the segments are set out: either side of what the pill shows with a line or a gap between them, or all of it packed against the left.">
+                                            <ComboBoxItem Content="Lines between them" />
+                                            <ComboBoxItem Content="Spaces, no lines" />
+                                            <ComboBoxItem Content="Stacked against the left" />
+                                        </ComboBox>
+                                    </DockPanel>
                                     <DockPanel Style="{StaticResource Row}" LastChildFill="True">
                                         <TextBlock Text="Widest the pill may grow" Style="{StaticResource RowLabel}" />
                                         <TextBlock x:Name="PillMaxWidthText" DockPanel.Dock="Right" Width="64" TextAlignment="Right"

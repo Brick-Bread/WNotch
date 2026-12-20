@@ -59,6 +59,16 @@ public class PillInfoTests
     }
 
     [Fact]
+    public void Fit_stacked_keeps_every_segment_before_the_activity()
+    {
+        PillLayout layout = PillInfo.Fit([50, 40, 30], centre: 300, divider: 12, sides: 0, maxWidth: 900, split: false);
+
+        Assert.Equal([0, 1, 2], layout.Left);
+        Assert.Empty(layout.Right);
+        Assert.Equal(300 + 50 + 40 + 30 + (3 * 12), layout.Width);
+    }
+
+    [Fact]
     public void Fit_drops_what_does_not_fit_but_keeps_narrower_later_segments()
     {
         PillLayout layout = PillInfo.Fit([100, 400, 60], centre: 300, divider: 20, sides: 20, maxWidth: 520);

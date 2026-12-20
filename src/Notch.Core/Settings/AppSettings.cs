@@ -247,6 +247,10 @@ public sealed class AppSettings
     /// <summary>The info strip's segments, in the order they are given room; see <see cref="Shell.PillInfo.Normalize"/>.</summary>
     public List<Shell.PillSegmentSetting> PillSegments { get; set; } = Shell.PillInfo.Defaults();
 
+    /// <summary>How the info strip's segments are set out: split by lines, by gaps, or stacked against the left.</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<Shell.PillSeparators>))]
+    public Shell.PillSeparators PillSeparators { get; set; } = Shell.PillSeparators.Lines;
+
     /// <summary>How wide the closed pill may grow to fit its segments, in DIPs.</summary>
     public int PillMaxWidth { get; set; } = Shell.PillInfo.DefaultMaxWidth;
 

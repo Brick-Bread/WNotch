@@ -17,6 +17,19 @@ public enum PillSegmentKind
     Plugins,
 }
 
+/// <summary>How the info strip's segments are set out in the pill.</summary>
+public enum PillSeparators
+{
+    /// <summary>Either side of the activity, a thin line between each.</summary>
+    Lines,
+
+    /// <summary>Either side of the activity, a gap between each and no line.</summary>
+    Spaces,
+
+    /// <summary>Every segment and then the activity, packed against the pill's left edge; spare room is on the right.</summary>
+    StackedLeft,
+}
+
 /// <summary>One segment in the user's list: whether it shows, in the list's order.</summary>
 public sealed class PillSegmentSetting
 {
@@ -108,7 +121,8 @@ public static class PillInfo
     /// <param name="divider">The room a divider between two neighbours takes, gaps included.</param>
     /// <param name="sides">The pill's ends: the padding before the first and after the last thing in it.</param>
     /// <returns>Indices into <paramref name="widths"/> for each side, and the pill's total width.</returns>
-    public static PillLayout Fit(IReadOnlyList<double> widths, double centre, double divider, double sides, double maxWidth)
+    /// <param name="split">False to keep every segment on the left, before the activity, instead of either side of it.</param>
+    public static PillLayout Fit(IReadOnlyList<double> widths, double centre, double divider, double sides, double maxWidth, bool split = true)
     {
         var taken = new List<int>();
         double used = sides + centre;
@@ -126,7 +140,7 @@ public static class PillInfo
             used += extra;
         }
 
-        if (centre <= 0)
+        if (centre <= 0 || !split)
         {
             return new PillLayout(taken, [], Math.Ceiling(used));
         }

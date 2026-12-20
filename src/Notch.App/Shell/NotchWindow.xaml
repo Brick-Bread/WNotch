@@ -49,9 +49,12 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
+                    <!-- The title takes the room left over, so the state sits at the right edge; stacked against the
+                         left, it takes only what it needs and the spare room goes to the last column instead. -->
+                    <ColumnDefinition x:Name="CompactTextColumn" Width="*" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition x:Name="CompactSpareColumn" Width="0" />
                 </Grid.ColumnDefinitions>
 
                 <!-- The info strip: segments (clock, weather, battery, agents...) either side of the activity, between

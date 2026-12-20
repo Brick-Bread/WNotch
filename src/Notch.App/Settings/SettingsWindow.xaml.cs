@@ -121,6 +121,7 @@ public partial class SettingsWindow : Window
             .Select((speed, index) => (Distance: Math.Abs(speed - settings.AnimationSpeed), index))
             .MinBy(s => s.Distance).index;
         PillInfoStrip.IsChecked = settings.PillInfoStrip;
+        PillSeparators.SelectedIndex = (int)settings.PillSeparators;
         _pillSegments = Notch.Core.Shell.PillInfo.Normalize(settings.PillSegments);
         ShowPillSegments();
         PillMaxWidth.Minimum = Notch.Core.Shell.PillInfo.MinMaxWidth;
@@ -542,6 +543,7 @@ public partial class SettingsWindow : Window
         _settings.Motion = (Notch.Core.Animation.MotionStyle)Math.Max(0, Motion.SelectedIndex);
         _settings.AnimationSpeed = Notch.Core.Animation.MotionTuning.Speeds[Math.Clamp(AnimationSpeed.SelectedIndex, 0, Notch.Core.Animation.MotionTuning.Speeds.Count - 1)];
         _settings.PillInfoStrip = PillInfoStrip.IsChecked == true;
+        _settings.PillSeparators = (Notch.Core.Shell.PillSeparators)Math.Max(0, PillSeparators.SelectedIndex);
         _settings.PillSegments = Notch.Core.Shell.PillInfo.Normalize(_pillSegments);
         _settings.PillMaxWidth = Notch.Core.Shell.PillInfo.ClampMaxWidth((int)Math.Round(PillMaxWidth.Value));
         _settings.PillWeatherCity = PillWeatherCity.Text.Trim();
