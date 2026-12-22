@@ -116,4 +116,50 @@ if (Test-Path $firefox) {
 Check 'the notch is still running' (-not $notch.HasExited)
 Stop-Process -Id $notch.Id -Force -ErrorAction SilentlyContinue
 Lines | Set-Content (Join-Path $Out 'hover.log')
+
+# The glass look blurs what is behind the notch, and nothing beside it: fine stripes under the notch's window stay sharp.
+$stripes = Join-Path $Out 'stripes.ps1'
+@'
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+$f = New-Object System.Windows.Forms.Form
+$f.FormBorderStyle = 'None'; $f.StartPosition = 'Manual'; $f.Text = 'Stripes'
+$f.Bounds = New-Object System.Drawing.Rectangle 0, ([int]$env:STRIPES_TOP), ([System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width), 600
+$b = New-Object System.Drawing.Bitmap 8, 8
+for ($x = 0; $x -lt 8; $x++) { for ($y = 0; $y -lt 8; $y++) { $b.SetPixel($x, $y, $(if ($x -lt 4) { [System.Drawing.Color]::Black } else { [System.Drawing.Color]::White })) } }
+$f.BackgroundImage = $b
+[System.Windows.Forms.Application]::Run($f)
+'@ | Set-Content $stripes
+
+# How many of the pixels in a row are neither black nor white: none of the stripes, nearly all of a blur of them.
+function Grey($name, $y, $from, $to) {
+  $b = New-Object System.Drawing.Bitmap (Join-Path $Out "$name.png")
+  $n = 0; for ($x = $from; $x -lt $to; $x++) { $v = $b.GetPixel($x, $y).G; if ($v -gt 40 -and $v -lt 215) { $n++ } }
+  $b.Dispose(); [math]::Round($n / ($to - $from), 2)
+}
+$settings = Join-Path $env:APPDATA 'Notch\settings.json'
+$json = if (Test-Path $settings) { Get-Content $settings -Raw | ConvertFrom-Json } else { [pscustomobject]@{} }
+foreach ($pair in @{ Look = 'Glassy'; BlurBehindGlass = $true }.GetEnumerator()) { $json | Add-Member -Force $pair.Key $pair.Value }
+[void](New-Item -ItemType Directory -Force (Split-Path $settings)); $json | ConvertTo-Json -Depth 20 | Set-Content $settings
+Get-Content $settings | Set-Content (Join-Path $Out 'glass-settings.txt')
+# What the runner was told about transparency decides whether Windows blurs at all.
+Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' EnableTransparency 1 -Type DWord
+Move-To 40 ($screen.Height - 120)
+$notch = Start-Process $exe -ArgumentList '--trace-hover' -PassThru
+Start-Sleep 5
+# The first starts below the closed notch, so it keeps its place; the second reaches under it.
+foreach ($case in @(@('8-glass-pill', 34), @('9-glass-slim', 0))) {
+  $env:STRIPES_TOP = $case[1]
+  $under = Start-Process powershell -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-File', "`"$stripes`"" -PassThru
+  Start-Sleep 7
+  Picture $case[0]
+  $grey = (Grey $case[0] 70 ($mid - 480) ($mid - 200)), (Grey $case[0] 70 ($mid + 200) ($mid + 480))
+  Check "$($case[0]): nothing is blurred beside the notch ($($grey -join ', '))" (($grey | Measure-Object -Maximum).Maximum -lt 0.1)
+  if ($case[1] -eq 0) {
+    Move-To $mid 1; Start-Sleep 2; Picture '10-glass-open'; Move-To 40 ($screen.Height - 120); Start-Sleep 2; Picture '11-glass-closed'
+    $grey = Grey '11-glass-closed' 70 ($mid - 480) ($mid + 480)
+    Check "nor after it was open ($grey)" ($grey -lt 0.1)
+  }
+  Stop-Process -Id $under.Id -Force; Start-Sleep 2
+}
+Stop-Process -Id $notch.Id -Force -ErrorAction SilentlyContinue
 if ($failed) { Lines | Select-Object -Last 60; throw "Failed: $($failed -join '; ')" }
