@@ -262,7 +262,7 @@
                         <Border Style="{StaticResource Group}">
                             <StackPanel>
                                 <!-- The four styles, each drawn in its own colours and type; made in code (SettingsWindow.Looks.cs). -->
-                                <UniformGrid x:Name="LookTiles" Columns="4" Margin="-4,8,-4,6"
+                                <UniformGrid x:Name="LookTiles" Columns="4" Margin="0,8,0,6"
                                              ToolTip="The style of the whole notch, in the dark or light colours chosen below. A plugin theme replaces it while one is chosen." />
                                 <DockPanel Style="{StaticResource Row}">
                                     <TextBlock Text="Theme" Style="{StaticResource RowLabel}" />

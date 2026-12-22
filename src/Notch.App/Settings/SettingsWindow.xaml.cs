@@ -469,10 +469,10 @@ public partial class SettingsWindow : Window
             });
         }
 
-        // The last swatch leaves the accent to the style; it is drawn in the window's own text colour.
-        var none = new RadioButton { Style = style, Tag = AppSettings.NoAccent, ToolTip = "The style's own colour", IsChecked = !known };
-        none.SetBinding(BackgroundProperty, new Binding(nameof(Foreground)) { Source = this });
-        AccentSwatches.Children.Add(none);
+        // The last swatch leaves the accent to the style, and is drawn in the one it has.
+        _ownAccent = new RadioButton { Style = style, Tag = AppSettings.NoAccent, ToolTip = "The style's own colour", IsChecked = !known };
+        AccentSwatches.Children.Add(_ownAccent);
+        ShowOwnAccent();
     }
 
     /// <summary>Lets the user pick a .wav file for an agent sound and puts its path in <paramref name="box"/>.</summary>

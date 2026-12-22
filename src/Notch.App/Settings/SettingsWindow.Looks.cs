@@ -13,6 +13,9 @@ public partial class SettingsWindow
 {
     private NotchLook _chosenLook;
 
+    /// <summary>The accent swatch that leaves the colour to the style.</summary>
+    private RadioButton? _ownAccent;
+
     private NotchTheme ChosenTheme => (NotchTheme)Math.Max(0, Theme.SelectedIndex);
 
     private void ShowLooks(NotchLook chosen)
@@ -22,8 +25,18 @@ public partial class SettingsWindow
         Theme.SelectionChanged += (_, _) =>
         {
             FillLooks();
+            ShowOwnAccent();
             ThemeManager.Preview(_chosenLook, ChosenTheme);
         };
+    }
+
+    private void ShowOwnAccent()
+    {
+        if (_ownAccent is not null)
+        {
+            bool light = NotchThemes.IsLight(ChosenTheme, SystemTheme.AppsUseLightTheme);
+            _ownAccent.Background = ThemeManager.SampleOf(_chosenLook, light)["AccentBrush"] as Brush ?? Foreground;
+        }
     }
 
     private void FillLooks()
@@ -49,6 +62,7 @@ public partial class SettingsWindow
             tile.Checked += (_, _) =>
             {
                 _chosenLook = look;
+                ShowOwnAccent();
                 ThemeManager.Preview(look, ChosenTheme);
             };
             LookTiles.Children.Add(tile);
@@ -101,6 +115,6 @@ public partial class SettingsWindow
         // On a little desktop, so the glass shows as glass.
         var desktop = new LinearGradientBrush(Color.FromRgb(0x8A, 0x5A, 0x9E), Color.FromRgb(0x3F, 0x66, 0x9E), 45);
         desktop.Freeze();
-        return new Border { Background = desktop, CornerRadius = new CornerRadius(8), Child = island };
+        return new Border { Background = desktop, CornerRadius = new CornerRadius(8), Height = 88, Child = island };
     }
 }
