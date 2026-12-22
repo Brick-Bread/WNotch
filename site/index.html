@@ -3,282 +3,149 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Notch for Windows 11</title>
-<meta name="description" content="A dynamic notch for Windows 11: a small pill at the top of your screen that grows to show media, system HUDs, timers and your Claude Code and Codex agents.">
-<meta property="og:title" content="Notch for Windows 11">
-<meta property="og:description" content="A small black pill that grows to show what is happening on your machine.">
+<title>Notch for Windows</title>
+<meta name="description" content="A notch for Windows 11 that shows what is playing, which coding agent is waiting on you, timers and files you set aside. Free and open source.">
+<meta property="og:title" content="Notch for Windows">
+<meta property="og:description" content="The top edge of your screen, put to use. Free and open source.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="preload" href="media/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="preload" href="media/fonts/ArchivoVariable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="home.css?v=5">
 </head>
-<body>
-<div class="wrap">
-<nav><b><a href="./"><span class="mark" aria-hidden="true"></span>Notch</a></b><div><a href="#features">Features</a><a href="#themes">Themes</a><a href="#install">Install</a><a href="plugins.html">Plugins</a><a href="https://github.com/Brick-Bread/WNotch">GitHub</a><a class="count" id="count" href="https://github.com/Brick-Bread/WNotch/releases" title="Total downloads" hidden><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 6.8 8 10.3l3.5-3.5M2.5 13.5h11"/></svg><span id="total"></span></a></div></nav>
+<body class="home">
 
-<header class="hero">
-<h1>A Dynamic Island for Windows.</h1>
-<p>A small black pill at the top of your screen that grows to show what is playing, which coding agent needs you, and what just changed.</p>
-<div class="cta">
-<a class="btn" id="dl" href="https://github.com/Brick-Bread/WNotch/releases/latest">Download for Windows</a>
-<a class="btn alt" href="https://github.com/Brick-Bread/WNotch">View on GitHub</a>
-<div class="small" id="ver">Free and open source. Windows 10 2004 or later, Windows 11 recommended.</div>
-</div>
-
-<div class="desk" id="desk" aria-label="An animated demonstration of the notch">
- <div class="sim is-compact" id="sim" role="img" aria-label="The notch changing between what is playing, an agent working, volume and its expanded view">
-  <div class="compact" id="compact"></div>
-  <div class="full" id="full"></div>
+<div class="notch" id="notch" data-state="music" role="button" tabindex="0" aria-label="Notch, a working copy. Press to open or close it.">
+ <div class="face f-music"><time class="clock">8:10</time><i class="art"></i><span class="t"><b>Papercut</b> Linkin Park</span><i class="bars"><i></i><i></i><i></i><i></i></i></div>
+ <div class="face f-work"><i class="agent"></i><span class="t">upload-client</span><i class="dots"><i></i><i></i><i></i></i></div>
+ <div class="face f-ask">
+  <div class="line"><i class="agent"></i><span class="t">upload-client</span><em>Needs you</em></div>
+  <div class="cmd"><code>npm test</code><span><button type="button" id="deny" tabindex="-1">Deny</button><button type="button" id="allow" tabindex="-1">Allow</button></span></div>
  </div>
+ <div class="face f-done"><i class="agent"></i><span class="t">upload-client</span><em>Done</em></div>
+ <div class="face f-pic"><img id="pic" alt="" width="1120" height="790"></div>
 </div>
-<p class="cap" id="cap" aria-live="off"></p>
-<div class="steps" id="steps"></div>
-<div class="chips" id="heroChips" role="group" aria-label="Try a theme"></div>
-<p class="small">Hover the pill above to hold it open. These are the real themes, drawn by the real app.</p>
-</header>
 
-<section id="features">
-<span class="eyebrow">Features</span>
-<h2>Everything, at a glance.</h2>
-<p class="lead">Always on top, never takes focus, shrinks to a slim bar over your browser's tabs, and leaves the screen completely while a game runs fullscreen.</p>
-<div class="bento">
-<div class="card w4"><span class="k"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3Zm11-2a3 3 0 1 1-3-3 3 3 0 0 1 3 3Z"/></svg></span><h3>Media</h3><p>Whatever is playing shows with its artwork, with play/pause, skip and click-to-seek when expanded.</p></div>
-<div class="card"><span class="k"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5Zm5 3a5 5 0 0 1 0 8"/></svg></span><h3>System HUDs</h3><p>Volume, audio output, brightness, charger, low battery, Bluetooth and Caps Lock.</p></div>
-<div class="card"><span class="k"><svg viewBox="0 0 24 24"><path d="M4 7h16v12H4zM8 7V4h8v3"/></svg></span><h3>Shelf</h3><p>Drag files onto the pill to put them aside, then drag them out into any app or folder.</p></div>
-<div class="card w4"><span class="k"><svg viewBox="0 0 24 24"><path d="m5 8 4 4-4 4M12 17h7M3 4h18v16H3z"/></svg></span><h3>Terminal for Claude Code, Codex and opencode</h3><p>A real terminal in the notch. The pill shows whether an agent is working, needs input, or is done.</p></div>
-<div class="card w3"><span class="k"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><h3>Agents anywhere</h3><p>Claude Code, Codex, opencode, Gemini CLI and Aider are found wherever they run. Click one to bring its window forward.</p></div>
-<div class="card w3"><span class="k"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg></span><h3>Command palette</h3><p>One hotkey and a search box: start a timer, jump to a tab or an agent, open a terminal, switch a plugin on.</p></div>
-<div class="card w3"><span class="k"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5Z"/><path d="m9 10.5 2 2 4-4"/></svg></span><h3>Answer agents from the notch</h3><p>When Claude Code or opencode asks to run a command or edit a file, Allow or Deny it right there, with the command or the change in front of you. Claude's questions and plans too.</p></div>
-<div class="card w3"><span class="k"><svg viewBox="0 0 24 24"><path d="M4 18a8 8 0 1 1 16 0"/><path d="m12 18 4-5"/></svg></span><h3>Agent usage</h3><p>How much of Codex's and, if you like, Claude's five-hour and weekly limits is used, when they reset, and what opencode spent today.</p></div>
-<div class="card"><span class="k"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M15 12h.01"/></svg></span><h3>OpenChamber</h3><p>Its sessions listed by title with their state, its prompts answered in the notch, and any folder opened in it.</p></div>
-<div class="card"><span class="k"><svg viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4l2-2ZM10 21h4"/></svg></span><h3>Agent sounds</h3><p>Optional. A short sound when an agent is done and another when it needs you, or your own .wav files.</p></div>
-<div class="card"><span class="k"><svg viewBox="0 0 24 24"><path d="M3 8h7l2-3h9v14H3z"/></svg></span><h3>Straight to the tab</h3><p>Click an agent running in Windows Terminal and its own tab comes up, not just the window.</p></div>
-<div class="card"><span class="k"><svg viewBox="0 0 24 24"><path d="M9 4h6v3H9zM6 6h12v15H6z"/></svg></span><h3>Clipboard history</h3><p>Optional. Search, pin and copy again. Kept in memory, and password managers' copies are never kept.</p></div>
-<div class="card"><span class="k"><svg viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg></span><h3>Scriptable</h3><p>notch:// links, a notchctl command and a local webhook let scripts and CI show things in the pill.</p></div>
-<div class="card"><span class="k"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></span><h3>Deadlines and widgets</h3><p>The next deadline sits at the top of the pill and takes it over as it nears. Plus a Pomodoro timer, .ics events and live system stats.</p></div>
-<div class="card w3"><span class="k"><svg viewBox="0 0 24 24"><path d="M3 4h18v6a9 9 0 0 1-18 0V4Z"/></svg></span><h3>Notch or island</h3><p>Grow out of the screen edge or float as a Dynamic Island, at the top or in the taskbar.</p></div>
-<div class="card w3"><span class="k"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 12l6-6"/></svg></span><h3>Styles and themes</h3><p>Four styles, dark, light or following Windows, with your own accent colour. Plugins add whole new looks.</p></div>
-</div>
-</section>
+<header class="top"><a class="word" href="./">Notch</a><nav><a href="#styles">Styles</a><a href="#all">Features</a><a href="plugins.html">Plugins</a><a href="https://github.com/Brick-Bread/WNotch">GitHub</a></nav></header>
 
-<section id="themes" class="themes">
-<span class="eyebrow">Themes</span>
-<h2>Make it yours.</h2>
-<p class="lead">Four styles are built in, each in dark and light, and they change the layout as well as the colours. Theme plugins restyle every surface, font and corner. Every picture below is the real app, rendered with each theme.</p>
-<div class="picker">
- <div class="row"><span class="lab">Built in</span><div class="chips" id="gBuilt"></div></div>
- <div class="row"><span class="lab">Plugins</span><div class="chips" id="gPlug"></div></div>
-</div>
-<div class="gallery" id="gallery">
- <div class="name"><b id="gName"></b><span id="gNote"></span></div>
- <div class="big">
-  <img id="gHome" width="1310" height="668" decoding="async" alt="The Home tab in this theme">
-  <div class="col">
-   <img id="gStats" width="1310" height="580" decoding="async" alt="The Stats tab in this theme">
-   <div class="pills"><img id="gMedia" width="800" height="69" decoding="async" alt="The compact pill showing music"><img id="gAgent" width="784" height="79" decoding="async" alt="The compact pill when an agent needs input"></div>
+<main>
+<section class="day" id="day" aria-label="A day with Notch">
+ <div class="screen" id="screen">
+  <svg class="hills" id="hills" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+
+  <div class="say" data-in="-1" data-out=".55">
+   <h1>A notch for your Windows PC</h1>
+   <p>It sits at the top edge of the screen and shows the song that is playing, the coding agent waiting on you, the timer about to go off. The rest of the time it stays small.</p>
+   <p class="get"><a class="btn" data-dl href="https://github.com/Brick-Bread/WNotch/releases/latest">Download</a> <span data-ver>Free and open source, for Windows 10 and 11</span></p>
   </div>
+
+  <div class="say" data-in=".72" data-out="1.95">
+   <h2>Answer an agent without leaving what you’re doing</h2>
+   <p>Claude Code wants to run a command. The question comes up at the top of the screen with the command in it. Allow it or don’t. Codex, opencode, Gemini CLI and Aider are found too, wherever they are running.</p>
+  </div>
+
+  <div class="say" data-in="2.1" data-out="3.0">
+   <h2>Put a file down for a minute</h2>
+   <p>Drag it onto the notch and it waits on the shelf. Drag it out again into an email, a chat or another folder. Nothing is copied or moved in between.</p>
+  </div>
+
+  <div class="say low" data-in="4.5" data-out="9">
+   <h2>Hover, and there’s more</h2>
+   <p>Music controls, a timer, your calendar, deadlines, system stats and a real terminal. You choose what goes on it. The one above works, so have a go.</p>
+  </div>
+
+  <div class="win term" id="term" aria-hidden="true">
+   <div class="bar"><span>upload-client</span><i></i></div>
+   <pre id="lines"><b>&gt; retry failed uploads three times, then run the tests</b>
+<span>I’ll look at how uploads are sent now.</span>
+<span><u>Read</u> src/upload.ts</span>
+<span><u>Read</u> src/upload.test.ts</span>
+<span><u>Edit</u> src/upload.ts</span>
+<span class="add">  41 +  for (let attempt = 1; attempt &lt;= 3; attempt++) {</span>
+<span class="add">  42 +    const res = await send(part, signal);</span>
+<span class="add">  43 +    if (res.ok) return res;</span>
+<span class="add">  44 +    await wait(attempt * 400);</span>
+<span><u>Run</u> npm test   <q>waiting for permission</q></span>
+<span class="ok"> ✓ src/upload.test.ts (9 tests) 214ms</span>
+<span>All nine pass. Uploads now retry three times, a little later each time.</span></pre>
+  </div>
+
+  <div class="win files" id="files" aria-hidden="true">
+   <div class="bar"><span>Documents</span><i></i></div>
+   <table>
+    <tr><th>Name</th><th>Modified</th><th>Size</th></tr>
+    <tr><td><i class="ic dir"></i>Holiday photos</td><td>12 Dec 18:04</td><td></td></tr>
+    <tr><td><i class="ic pdf"></i>Quarterly report.pdf</td><td>21 Dec 16:40</td><td>1.8 MB</td></tr>
+    <tr id="dragrow"><td><i class="ic xls"></i>budget.xlsx</td><td>Today 14:51</td><td>64 KB</td></tr>
+    <tr><td><i class="ic txt"></i>notes.txt</td><td>Today 09:12</td><td>3 KB</td></tr>
+    <tr><td><i class="ic img"></i>logo.png</td><td>18 Dec 11:27</td><td>212 KB</td></tr>
+    <tr><td><i class="ic txt"></i>packing list.txt</td><td>9 Dec 20:15</td><td>1 KB</td></tr>
+   </table>
+  </div>
+  <div class="ghost" id="ghost" aria-hidden="true"><i class="ic xls"></i>budget.xlsx</div>
+
+  <div class="win web" id="web">
+   <div class="tabs" id="tabs" aria-hidden="true"><span class="on"><i style="background:#c2410c"></i>Focaccia, the slow way</span><span><i style="background:#15803d"></i>Trains to Leeds, Friday</span><span><i style="background:#1d4ed8"></i>upload-client: issue 214</span><span><i style="background:#7e22ce"></i>Second-hand desks</span><span><i style="background:#b91c1c"></i>Papercut (Live)</span><i class="cap"></i></div>
+   <div class="addr" aria-hidden="true"><span></span></div>
+   <article>
+    <h2>It gets out of the way of your tabs</h2>
+    <p>Make a window full size and the notch shrinks to a thin bar on the screen edge. Clicks go through it to the tab underneath.</p>
+    <p>If an agent needs you it comes up for a few seconds, then goes back to a glow. In a full-screen game it isn’t there at all.</p>
+   </article>
+  </div>
+
+  <svg class="cursor" id="cursor" viewBox="0 0 20 28" aria-hidden="true"><path d="M2 1v21l5-4.6 3.3 7.6 3.6-1.6-3.2-7.4H18z" fill="#fff" stroke="#000" stroke-width="1.4"/></svg>
+  <div class="task" aria-hidden="true"><span><i class="a1"></i><i class="a2"></i><i class="a3"></i></span><p><time class="clock">8:10</time>Tue 22 Dec</p></div>
  </div>
-</div>
 </section>
 
-<section>
-<span class="eyebrow">Inside</span>
-<h2>Hover, and it opens.</h2>
-<p class="lead">Home has what is playing, a timer and your calendar; Stats shows the machine; the Shelf holds files for later. Shown in Ultra minimal, the style it starts with.</p>
-<div class="inside">
-<div class="stage"><img class="shot" src="shots/home.png" alt="The Home tab with media controls, a timer and a calendar" loading="lazy"></div>
-<div class="stage"><img class="shot" src="shots/stats.png" alt="The Stats tab with CPU, memory, GPU, network and battery" loading="lazy"></div>
-<div class="stage"><img class="shot" src="shots/shelf.png" alt="The Shelf tab holding five files and folders" loading="lazy"></div>
-<div class="stage"><img class="shot" src="shots/home-agents.png" alt="The Home tab listing three coding agents with their state and where they run" loading="lazy"></div>
-<div class="stage"><img class="shot" src="shots/palette-search.png" alt="The command palette showing timers for the search tim" loading="lazy"></div>
-<div class="stage"><img class="shot" src="shots/clipboard.png" alt="The Clipboard tab with copied text and files, one of them pinned" loading="lazy"></div>
-</div>
+<section class="styles" id="styles">
+ <div class="mode" role="group" aria-label="Dark or light"><button type="button" data-mode="dark" aria-pressed="true">Dark</button><button type="button" data-mode="light" aria-pressed="false">Light</button></div>
+ <div class="panel" data-style="minimal"><h2>Ultra minimal</h2><p>No boxes and no colour, just a list with plenty of room. This is the one it starts with.</p></div>
+ <div class="panel" data-style="glassy"><svg class="hills" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg><h2>Glassy <br>&amp; vivid</h2><p>See-through, with your desktop blurred behind it and the album cover’s colours spilling across.</p></div>
+ <div class="panel" data-style="playful"><h2>Playful <br>&amp; bold</h2><p>Every widget gets a colour of its own, and the clock is made of dots.</p></div>
+ <div class="panel" data-style="techy"><h2>Sharp <br>&amp; techy</h2><p>Square corners, monospaced figures and a line of system readings along the top.</p></div>
 </section>
 
-<section>
-<span class="eyebrow">Glow</span>
-<h2>Glow that means something.</h2>
-<p class="lead">The pill lights up in a colour and rhythm that matches the moment.</p>
-<div class="states">
-<div class="state"><img loading="lazy" decoding="async" src="shots/pill-agent-working.png" alt=""><span>An agent is working</span></div>
-<div class="state"><img loading="lazy" decoding="async" src="shots/pill-agent-needs-input.png" alt=""><span>An agent needs you</span></div>
-<div class="state"><img loading="lazy" decoding="async" src="shots/pill-agent-done.png" alt=""><span>It is done</span></div>
-<div class="state"><img loading="lazy" decoding="async" src="shots/pill-volume.png" alt=""><span>Volume</span></div>
-<div class="state"><img loading="lazy" decoding="async" src="shots/pill-charging.png" alt=""><span>Charger connected</span></div>
-<div class="state"><img loading="lazy" decoding="async" src="shots/pill-bluetooth.png" alt=""><span>Bluetooth device</span></div>
-<div class="state"><img loading="lazy" decoding="async" src="shots/pill-low-battery.png" alt=""><span>Low battery</span></div>
-<div class="state"><img loading="lazy" decoding="async" src="shots/pill-caps-lock.png" alt=""><span>Caps Lock</span></div>
-<div class="state"><img loading="lazy" decoding="async" src="shots/pill-media.png" alt=""><span>Music, in the artwork's colour</span></div>
-</div>
+<section class="sheet" id="all">
+ <h2>Everything it does</h2>
+ <dl>
+  <div><dt>Music</dt><dd>Title, artwork, play, pause, skip and seek, from Spotify, a browser tab or anything else Windows knows is playing.</dd></div>
+  <div><dt>Coding agents</dt><dd>See who is working, who is done and who is stuck. Click one to go to its window, or its exact tab in Windows Terminal. Sounds if you want them.</dd></div>
+  <div><dt>Permission prompts</dt><dd>Allow or deny commands and edits from Claude Code and opencode with the change in front of you. Claude’s questions and plans as well.</dd></div>
+  <div><dt>Usage limits</dt><dd>How much of Claude’s and Codex’s five-hour and weekly limits you have used, and when they reset.</dd></div>
+  <div><dt>Terminal</dt><dd>A real one, inside the notch, for Claude Code, Codex, opencode or a plain shell.</dd></div>
+  <div><dt>Timers</dt><dd>Presets, any length you type, and Pomodoro.</dd></div>
+  <div><dt>Deadlines and calendar</dt><dd>Your .ics feeds, and a countdown that takes over the notch as a deadline gets close.</dd></div>
+  <div><dt>Volume, brightness and power</dt><dd>Small bars instead of the Windows ones, plus Bluetooth, audio output, Caps Lock and low battery.</dd></div>
+  <div><dt>Shelf</dt><dd>Somewhere to leave files while you change windows.</dd></div>
+  <div><dt>Clipboard history</dt><dd>Off until you turn it on. Kept in memory only, and it never keeps what a password manager copies.</dd></div>
+  <div><dt>Command palette</dt><dd>One hotkey to start a timer, jump to an agent or open a tab.</dd></div>
+  <div><dt>Scripts</dt><dd><code>notch://</code> links, a <code>notchctl</code> command and a local webhook, so a build can tell you it finished.</dd></div>
+  <div><dt>Where it goes</dt><dd>Hanging from the top edge, floating just below it, or in the taskbar. On any display.</dd></div>
+ </dl>
 </section>
 
-<section id="install">
-<span class="eyebrow">Install</span>
-<h2>Install in a minute.</h2>
-<ol class="install">
-<li>Download <code>Notch-Setup-&lt;version&gt;.exe</code> from the <a href="https://github.com/Brick-Bread/WNotch/releases/latest">latest release</a>.</li>
-<li>Run it. It installs for your user, with no admin rights.</li>
-<li>The installer is not code-signed, so SmartScreen will ask you to confirm.</li>
-</ol>
-<p class="small">Installed copies check this repository's releases and tell you when a newer one is ready; you install it from Settings when you choose. The notices can be turned off.</p>
+<section class="sheet" id="plugins">
+ <h2>Plugins</h2>
+ <div><p class="intro">Small .NET programs that add to the notch or restyle it. Notch shows you what one is and asks before it installs anything.</p>
+ <ul class="names" id="names"><li><a href="plugins.html"><b>Break reminder</b><span>Tells you when to get up</span></a></li></ul>
+ <p><a class="more" href="plugins.html">See all plugins</a> <a class="more" href="https://github.com/Brick-Bread/WNotch/blob/main/docs/plugins.md">Write your own</a></p></div>
 </section>
 
-<section id="plugins">
-<div class="plug">
-<div>
-<span class="eyebrow">Plugins</span>
-<h2>Add your own activities, cards and themes</h2>
-<p class="lead">Small .NET libraries can add their own activities to the pill, cards to a Plugins tab, and whole themes. Press Install on the list: Notch opens, shows what the plugin is, and installs it only if you say yes. Or type a GitHub repository into the Plugins box in Settings.</p>
-<a class="btn" href="plugins.html">Browse plugins</a>
-<a class="btn alt" href="https://github.com/Brick-Bread/WNotch/blob/main/docs/plugins.md">Plugin guide</a>
-</div>
-</div>
+<section class="sheet last" id="install">
+ <h2>Install</h2>
+ <div>
+ <ol>
+  <li>Download the installer and run it. It doesn’t ask for admin rights.</li>
+  <li>Windows will warn you that it doesn’t recognise the app, because the installer isn’t code-signed. Choose <b>More info</b>, then <b>Run anyway</b>. The <a href="https://github.com/Brick-Bread/WNotch">source is on GitHub</a> if you would rather check first.</li>
+  <li>Point at the top of your screen.</li>
+ </ol>
+ <p class="get"><a class="btn" data-dl href="https://github.com/Brick-Bread/WNotch/releases/latest">Download</a> <span data-ver>Free and open source, for Windows 10 and 11</span></p>
+ <p class="fine">Notch looks for new versions on GitHub and tells you when there is one. You can turn that off. <span id="total"></span></p>
+ </div>
 </section>
-</div>
-<footer>Notch is open source. <a href="https://github.com/Brick-Bread/WNotch/blob/main/LICENSE">Licence</a> · <a href="https://github.com/Brick-Bread/WNotch">GitHub</a></footer>
-<script>
-function later(fn){addEventListener("load",function(){(window.requestIdleCallback||setTimeout)(fn,{timeout:2500})})}
-function showTotal(n){if(n>0){document.getElementById("total").textContent=n.toLocaleString();document.getElementById("count").hidden=false}}
-function showLatest(r){
- var a=(r.assets||[]).find(function(x){return /\.exe$/i.test(x.name)});
- if(a)document.getElementById("dl").href=a.browser_download_url;
- document.getElementById("ver").textContent="Version "+r.tag_name.replace(/^v/,"")+" · free and open source · Windows 10 2004 or later";
-}
-later(function(){
- // Answers are kept for ten minutes, so moving between pages does not ask GitHub again.
- var saved=null;try{saved=JSON.parse(sessionStorage.getItem("notch.api"))}catch(e){}
- if(saved&&Date.now()-saved.t<6e5){showLatest(saved.latest);showTotal(saved.total);return}
- Promise.all([
-  fetch("https://api.github.com/repos/Brick-Bread/WNotch/releases/latest").then(function(r){return r.ok?r.json():null}),
-  fetch("https://api.github.com/repos/Brick-Bread/WNotch/releases?per_page=100").then(function(r){return r.ok?r.json():null})
- ]).then(function(v){
-  var latest=v[0],list=v[1],n=0;
-  if(latest)showLatest(latest);
-  if(list){list.forEach(function(r){(r.assets||[]).forEach(function(a){if(/^Notch-Setup-.*\.exe$/i.test(a.name))n+=a.download_count})});showTotal(n)}
-  if(latest&&list)try{sessionStorage.setItem("notch.api",JSON.stringify({t:Date.now(),latest:{tag_name:latest.tag_name,assets:(latest.assets||[]).filter(function(x){return /\.exe$/i.test(x.name)}).map(function(x){return{name:x.name,browser_download_url:x.browser_download_url}})},total:n}))}catch(e){}
- }).catch(function(){});
-});
-
-(function(){
- var THEMES=[
-  {id:"minimal-dark",name:"Ultra minimal",group:0,bg:"#000",fg:"#f5f5f5",ac:"#fff",g1:"#0a0a0a",g2:"#2a2a2e",gf:"#fff",note:"Built in, in dark and light"},
-  {id:"glassy-dark",name:"Glassy & vivid",group:0,bg:"#3f4458",fg:"#fff",ac:"#ff9ff0",g1:"#1b1830",g2:"#6a3d86",gf:"#fff",note:"Built in, in dark and light"},
-  {id:"playful-dark",name:"Playful & bold",group:0,bg:"#121212",fg:"#f4f1ea",ac:"#d4ff3a",g1:"#1a1a16",g2:"#5b4a99",gf:"#fff",note:"Built in, in dark and light"},
-  {id:"techy-dark",name:"Sharp & techy",group:0,bg:"#0a0b0d",fg:"#e8eaed",ac:"#3ee0ff",g1:"#07090b",g2:"#0f3a46",gf:"#fff",note:"Built in, in dark and light"},
-  {id:"minimal-light",name:"Ultra minimal / Light",group:0,bg:"#fff",fg:"#111",ac:"#111",g1:"#dcdce0",g2:"#fff",gf:"#16161c",note:"Built in, in dark and light"},
-  {id:"glassy-light",name:"Glassy & vivid / Light",group:0,bg:"#f7f7fb",fg:"#16161c",ac:"#7a4fd0",g1:"#d9d3ee",g2:"#fff",gf:"#16161c",note:"Built in, in dark and light"},
-  {id:"playful-light",name:"Playful & bold / Light",group:0,bg:"#f4f1ea",fg:"#111",ac:"#d9480f",g1:"#e2dccb",g2:"#c8b4ff",gf:"#16161c",note:"Built in, in dark and light"},
-  {id:"techy-light",name:"Sharp & techy / Light",group:0,bg:"#fbfbfc",fg:"#111",ac:"#0077a8",g1:"#dde3e7",g2:"#fff",gf:"#16161c",note:"Built in, in dark and light"},
-  {id:"new-age",name:"New Age",group:0,bg:"#03040a",fg:"#eceff7",ac:"#2d5bff",g1:"#05060e",g2:"#24307a",gf:"#fff",note:"Comes with Notch: pick it under Plugin theme",href:"https://github.com/Brick-Bread/WNotch/tree/main/builtin/NewAgeTheme"},
-  {id:"glass-smoked",name:"Glass / Smoked",group:1,bg:"#181d20",fg:"#eef2f1",ac:"#9fe8c8",g1:"#11181a",g2:"#2c4a43",gf:"#fff",note:"Plugin: Notch Glass",href:"https://github.com/Brick-Bread/wnotch-glass"},
-  {id:"glass-frosted",name:"Glass / Frosted",group:1,bg:"#e4ecea",fg:"#1b2a27",ac:"#2f8f78",g1:"#c9d8d4",g2:"#f2fbf8",gf:"#16221f",note:"Plugin: Notch Glass",href:"https://github.com/Brick-Bread/wnotch-glass"},
-  {id:"catppuccin-latte",name:"Catppuccin Latte",group:1,bg:"#dfe2ec",fg:"#4c4f69",ac:"#8839ef",g1:"#d6d9e6",g2:"#f3e8ff",gf:"#4c4f69",note:"Plugin: Notch Catppuccin",href:"https://github.com/Brick-Bread/wnotch-catppuccin"},
-  {id:"catppuccin-frappe",name:"Catppuccin Frappé",group:1,bg:"#262633",fg:"#c6d0f5",ac:"#ca9ee6",g1:"#1e1f2b",g2:"#40354f",gf:"#fff",note:"Plugin: Notch Catppuccin",href:"https://github.com/Brick-Bread/wnotch-catppuccin"},
-  {id:"catppuccin-macchiato",name:"Catppuccin Macchiato",group:1,bg:"#1e2333",fg:"#cad3f5",ac:"#c6a0f6",g1:"#181a28",g2:"#363060",gf:"#fff",note:"Plugin: Notch Catppuccin",href:"https://github.com/Brick-Bread/wnotch-catppuccin"},
-  {id:"catppuccin-mocha",name:"Catppuccin Mocha",group:1,bg:"#14141e",fg:"#cdd6f4",ac:"#cba6f7",g1:"#0e0e16",g2:"#2c2347",gf:"#fff",note:"Plugin: Notch Catppuccin",href:"https://github.com/Brick-Bread/wnotch-catppuccin"},
-  {id:"neon",name:"Neon",group:1,bg:"#210840",fg:"#f4e8ff",ac:"#ff3ddc",g1:"#12041f",g2:"#6a1a8a",gf:"#fff",note:"Sample plugin: purple and pink, square corners",href:"https://github.com/Brick-Bread/WNotch/tree/main/samples/NeonTheme"}
- ];
- var $=function(id){return document.getElementById(id)};
- var reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
- var desk=$("desk"),sim=$("sim"),compact=$("compact"),full=$("full"),cap=$("cap"),steps=$("steps");
- var cur=0,pickedByUser=false;
-
- // ---- the pictures used by the expanded pill, one pair per theme
- full.innerHTML='<img id="fHome" alt=""><img id="fStats" alt="">';
- var fHome=$("fHome"),fStats=$("fStats");
-
- // ---- theme chips (hero + gallery share one state)
- var chipEls=[];
- function chip(t,box){
-  var b=document.createElement("button");b.type="button";b.className="chip";b.style.setProperty("--sw",t.bg);
-  b.innerHTML="<i></i>"+t.name;b.setAttribute("aria-pressed","false");
-  b.onclick=function(){pickedByUser=true;setTheme(THEMES.indexOf(t),true)};
-  box.appendChild(b);chipEls.push({t:t,b:b});
- }
- THEMES.forEach(function(t){if(!/ Light$/.test(t.name))chip(t,$("heroChips"));chip(t,t.group?$("gPlug"):$("gBuilt"))});
-
- var gal=$("gallery"),galSeen=false;
- function preload(t){["home","stats"].forEach(function(n){var i=new Image();i.src="themes/"+t.id+"/"+n+".webp"})}
- // The expanded pictures are fetched only once the pill first opens.
- function syncFull(){var t=THEMES[cur];[[fHome,"home"],[fStats,"stats"]].forEach(function(p){var u="themes/"+t.id+"/"+p[1]+".webp";if(p[0].getAttribute("src")!==u)p[0].src=u})}
- function setTheme(i,swap){
-  cur=i;var t=THEMES[i];
-  chipEls.forEach(function(c){c.b.setAttribute("aria-pressed",c.t===t?"true":"false")});
-  sim.style.setProperty("--s-bg",t.bg);sim.style.setProperty("--s-fg",t.fg);sim.style.setProperty("--s-ac",t.ac);
-  if(sim.classList.contains("is-full"))syncFull();
-  gal.style.setProperty("--g1",t.g1);gal.style.setProperty("--g2",t.g2);gal.style.setProperty("--g-fg",t.gf);
-  $("gName").textContent=t.name;
-  $("gNote").innerHTML=t.href?'<a href="'+t.href+'">'+t.note+"</a>":t.note;
-  if(!galSeen)return;
-  [["gHome","home"],["gStats","stats"],["gMedia","pill-media"],["gAgent","pill-agent-needs-input"]].forEach(function(p){
-   var im=$(p[0]);im.src="themes/"+t.id+"/"+p[1]+".webp";
-   if(swap&&!reduce){im.classList.remove("swap");void im.offsetWidth;im.classList.add("swap")}
-  });
- }
-
- // ---- the animated notch
- var ICON={
-  bolt:'<svg class="ico" viewBox="0 0 16 16"><path d="M9 1 3 9h4l-1 6 6-8H8l1-6Z"/></svg>',
-  check:'<svg class="ico" viewBox="0 0 16 16" style="width:13px;height:13px;vertical-align:-2px"><path d="m3 8.5 3.2 3L13 4.5"/></svg>',
-  speaker:'<svg class="ico" viewBox="0 0 16 16"><path d="M2 6h3l4-3v10l-4-3H2V6Zm9 0a3 3 0 0 1 0 4"/></svg>',
-  // Agent logos: LobeHub Icons (MIT), the same files the app draws (src/Notch.App/Assets/agents).
-  claude:'<svg class="logo" viewBox="0 0 24 24" role="img" aria-label="Claude"><path fill-rule="evenodd" d="M4.709 15.955l4.72-2.647.08-.23-.08-.128H9.2l-.79-.048-2.698-.073-2.339-.097-2.266-.122-.571-.121L0 11.784l.055-.352.48-.321.686.06 1.52.103 2.278.158 1.652.097 2.449.255h.389l.055-.157-.134-.098-.103-.097-2.358-1.596-2.552-1.688-1.336-.972-.724-.491-.364-.462-.158-1.008.656-.722.881.06.225.061.893.686 1.908 1.476 2.491 1.833.365.304.145-.103.019-.073-.164-.274-1.355-2.446-1.446-2.49-.644-1.032-.17-.619a2.97 2.97 0 01-.104-.729L6.283.134 6.696 0l.996.134.42.364.62 1.414 1.002 2.229 1.555 3.03.456.898.243.832.091.255h.158V9.01l.128-1.706.237-2.095.23-2.695.08-.76.376-.91.747-.492.584.28.48.685-.067.444-.286 1.851-.559 2.903-.364 1.942h.212l.243-.242.985-1.306 1.652-2.064.73-.82.85-.904.547-.431h1.033l.76 1.129-.34 1.166-1.064 1.347-.881 1.142-1.264 1.7-.79 1.36.073.11.188-.02 2.856-.606 1.543-.28 1.841-.315.833.388.091.395-.328.807-1.969.486-2.309.462-3.439.813-.042.03.049.061 1.549.146.662.036h1.622l3.02.225.79.522.474.638-.079.485-1.215.62-1.64-.389-3.829-.91-1.312-.329h-.182v.11l1.093 1.068 2.006 1.81 2.509 2.33.127.578-.322.455-.34-.049-2.205-1.657-.851-.747-1.926-1.62h-.128v.17l.444.649 2.345 3.521.122 1.08-.17.353-.608.213-.668-.122-1.374-1.925-1.415-2.167-1.143-1.943-.14.08-.674 7.254-.316.37-.729.28-.607-.461-.322-.747.322-1.476.389-1.924.315-1.53.286-1.9.17-.632-.012-.042-.14.018-1.434 1.967-2.18 2.945-1.726 1.845-.414.164-.717-.37.067-.662.401-.589 2.388-3.036 1.44-1.882.93-1.086-.006-.158h-.055L4.132 18.56l-1.13.146-.487-.456.061-.746.231-.243 1.908-1.312-.006.006z"/></svg>',
-  codex:'<svg class="logo" viewBox="0 0 24 24" role="img" aria-label="Codex"><path fill-rule="evenodd" d="M8.086.457a6.105 6.105 0 013.046-.415c1.333.153 2.521.72 3.564 1.7a.117.117 0 00.107.029c1.408-.346 2.762-.224 4.061.366l.063.03.154.076c1.357.703 2.33 1.77 2.918 3.198.278.679.418 1.388.421 2.126a5.655 5.655 0 01-.18 1.631.167.167 0 00.04.155 5.982 5.982 0 011.578 2.891c.385 1.901-.01 3.615-1.183 5.14l-.182.22a6.063 6.063 0 01-2.934 1.851.162.162 0 00-.108.102c-.255.736-.511 1.364-.987 1.992-1.199 1.582-2.962 2.462-4.948 2.451-1.583-.008-2.986-.587-4.21-1.736a.145.145 0 00-.14-.032c-.518.167-1.04.191-1.604.185a5.924 5.924 0 01-2.595-.622 6.058 6.058 0 01-2.146-1.781c-.203-.269-.404-.522-.551-.821a7.74 7.74 0 01-.495-1.283 6.11 6.11 0 01-.017-3.064.166.166 0 00.008-.074.115.115 0 00-.037-.064 5.958 5.958 0 01-1.38-2.202 5.196 5.196 0 01-.333-1.589 6.915 6.915 0 01.188-2.132c.45-1.484 1.309-2.648 2.577-3.493.282-.188.55-.334.802-.438.286-.12.573-.22.861-.304a.129.129 0 00.087-.087A6.016 6.016 0 015.635 2.31C6.315 1.464 7.132.846 8.086.457zm-.804 7.85a.848.848 0 00-1.473.842l1.694 2.965-1.688 2.848a.849.849 0 001.46.864l1.94-3.272a.849.849 0 00.007-.854l-1.94-3.393zm5.446 6.24a.849.849 0 000 1.695h4.848a.849.849 0 000-1.696h-4.848z"/></svg>'
- };
- var STATES=[
-  {n:"Idle",c:"A slim bar, flat against the top of the screen.",w:180,h:10,html:"",glow:null},
-  {n:"Playing music",c:"<b>Music</b> shows with its artwork, and the title scrolls when it is too long.",w:380,h:26,lit:"#c8553d",html:'<span class="art"></span><span class="mq"><span>Breaking the Habit (Live) <span class="sub">· Linkin Park</span></span></span><span class="eq"><i></i><i></i><i></i><i></i></span>',glow:["#f2b05e","breathe"]},
-  {n:"An agent is working",c:"<b>Claude</b> is working. A steady blue breath while it thinks.",w:292,h:26,html:ICON.claude+'<span class="tx"><span class="sub">notch</span></span><span class="dots"><i></i><i></i><i></i></span>',glow:["#0a84ff","breathe"]},
-  {n:"An agent needs you",c:"<b>Codex</b> needs input. Amber, and it pulses so you see it.",w:372,h:26,html:ICON.codex+'<span class="tx"><span class="sub">site</span></span><span class="state-t" style="color:#ff9f0a">Needs you</span>',glow:["#ff9f0a","pulse"]},
-  {n:"It is done",c:"<b>Done.</b> Green, and it tucks itself away.",w:292,h:26,html:ICON.claude+'<span class="tx"><span class="sub">notch</span></span><span class="state-t" style="color:#30d158">'+ICON.check+' Done</span>',glow:["#30d158","steady"]},
-  {n:"Volume",c:"<b>Volume</b>, in place of the box Windows draws.",w:380,h:38,html:ICON.speaker+'<span class="tx"></span><span class="vol"><i></i></span><span class="state-t" style="width:22px;text-align:right">62</span>',glow:["#e8e8f2","steady"]},
-  {n:"Charger",c:"<b>Charger</b> connected, with the battery level.",w:380,h:38,html:'<span style="color:#30d158;display:flex">'+ICON.bolt+'</span><span class="tx">Charging</span><span class="state-t" style="opacity:.56">82%</span>',glow:["#30d158","breathe"]},
-  {n:"Home",c:"Hover and it opens: <b>media, agents, a timer, your calendar.</b>",full:"home",dur:3600},
-  {n:"Stats",c:"…and <b>Stats</b> for CPU, memory, GPU and network.",full:"stats",dur:3600}
- ];
- steps.innerHTML="";
- var stepEls=STATES.map(function(s,i){var b=document.createElement("button");b.type="button";b.setAttribute("aria-label",s.n);b.onclick=function(){hold=false;go(i,true)};steps.appendChild(b);return b});
-
- var at=-1,timer=0,hold=false;
- function k(){return Math.max(.62,desk.clientWidth/980)}
- function go(i,manual){
-  clearTimeout(timer);at=i;var s=STATES[i],K=k();
-  stepEls.forEach(function(b,j){b.setAttribute("aria-current",j===i?"true":"false")});
-  cap.innerHTML=s.c;
-  if(s.full){
-   var w=Math.min(640,880)*K,hgt=w*(s.full==="home"?668:580)/1310;
-   sim.classList.remove("is-compact");sim.classList.add("is-full");syncFull();
-   sim.style.width=w+"px";sim.style.height=hgt+"px";sim.style.borderRadius="0 0 "+(32*K)+"px "+(32*K)+"px";
-   desk.classList.add("dim");
-   fHome.classList.toggle("on",s.full==="home");fStats.classList.toggle("on",s.full==="stats");
-   sim.removeAttribute("data-glow");sim.style.removeProperty("--glow");
-  }else{
-   sim.classList.remove("is-full");sim.classList.add("is-compact");
-   sim.style.width=s.w*K+"px";sim.style.height=s.h*K+"px";sim.style.borderRadius="0 0 "+(s.h*K/2)+"px "+(s.h*K/2)+"px";
-   // Only music lights the stage, in the colour of its artwork.
-   desk.classList.toggle("dim",!s.lit);if(s.lit)desk.style.setProperty("--lit",s.lit);
-   compact.innerHTML="";requestAnimationFrame(function(){compact.innerHTML=s.html});
-   compact.style.fontSize=Math.max(11,12.5*K)+"px";
-   if(s.glow){sim.style.setProperty("--glow",s.glow[0]);sim.setAttribute("data-glow",s.glow[1])}
-   else{sim.removeAttribute("data-glow");sim.style.removeProperty("--glow")}
-  }
-  if(!reduce)timer=setTimeout(next,s.dur||(s.glow?2600:1600));
- }
- function next(){if(hold)return;go((at+1)%STATES.length)}
- sim.addEventListener("mouseenter",function(){if(reduce)return;hold=true;clearTimeout(timer);go(7,true);clearTimeout(timer)});
- sim.addEventListener("mouseleave",function(){if(!hold)return;hold=false;go(0)});
- sim.addEventListener("click",function(){go(at===7?8:7,true)});
- addEventListener("resize",function(){if(at>=0)go(at,true)});
-
- // the theme gallery turns by itself until someone picks one
- function turn(){if(!pickedByUser&&!reduce){var n=(cur+1)%THEMES.length;if(galSeen)preload(THEMES[(n+1)%THEMES.length]);setTheme(n,true);setTimeout(turn,4200)}}
-
- if("IntersectionObserver"in window)new IntersectionObserver(function(e,o){if(e[0].isIntersecting){galSeen=true;o.disconnect();setTheme(cur,false)}},{rootMargin:"500px"}).observe(gal);else galSeen=true;
- setTheme(0,false);
- // If the observer never reports (or the page is already idle), fetch the gallery anyway after load.
- later(function(){if(!galSeen){galSeen=true;setTheme(cur,false)}});
- go(reduce?7:0);
- if(!reduce)setTimeout(turn,5200);
-})();
-</script>
+</main>
+<footer><span>Notch is open source.</span><a href="https://github.com/Brick-Bread/WNotch/blob/main/LICENSE">Licence</a><a href="https://github.com/Brick-Bread/WNotch">GitHub</a><a href="plugins.html">Plugins</a></footer>
+<script src="home.js?v=5"></script>
 </body>
 </html>

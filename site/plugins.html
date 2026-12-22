@@ -8,35 +8,36 @@
 <meta property="og:title" content="Plugins for Notch">
 <meta property="og:description" content="Add activities, cards and themes to the notch. Install opens Notch and asks first.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="preload" href="media/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=4">
-<link rel="stylesheet" href="plugins.css?v=4">
+<link rel="preload" href="media/fonts/ArchivoVariable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="plugins.css?v=5">
 </head>
 <body>
-<div class="wrap">
-<nav><b><a href="./"><span class="mark" aria-hidden="true"></span>Notch</a></b><div><a href="./#features">Features</a><a href="./#themes">Themes</a><a href="./#install">Install</a><a href="plugins.html">Plugins</a><a href="https://github.com/Brick-Bread/WNotch">GitHub</a></div></nav>
-
-<header class="mk-hero">
-<h1>Plugins</h1>
-<p class="lead">Add activities to the pill, cards and pages to the notch, or restyle the whole thing with a theme. Press Install and Notch opens, tells you what the plugin is, and installs it only if you say yes.</p>
-<div class="mk-trust"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 1.5 1.8 16.5h16.4L10 1.5Zm-.9 5.5h1.8v5H9.1V7Zm0 6.4h1.8v1.8H9.1v-1.8Z"/></svg><div><b>Only install plugins you trust.</b> A plugin is a program that runs as you, with the same access to your files and accounts. The permissions shown are what the author says the plugin uses; they are a statement, not a limit. Notch asks before it first runs a plugin, refuses ones that read the keyboard or capture the screen, and can stop them all at once.</div></div>
-</header>
+<header class="top"><a class="word" href="./">Notch</a><nav><a href="./#styles">Styles</a><a href="./#all">Features</a><a href="plugins.html" aria-current="page">Plugins</a><a href="https://github.com/Brick-Bread/WNotch">GitHub</a></nav></header>
 
 <main>
-<div class="mk-bar">
-<label class="mk-search"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg><input id="q" type="search" placeholder="Search plugins" aria-label="Search plugins"></label>
-<div class="chips" id="chips" role="group" aria-label="Filter by tag"></div>
-<span class="mk-count" id="count"></span>
+<header class="head">
+<h1>Plugins</h1>
+<div>
+<p class="intro">Add things to the notch, or restyle all of it. Press Install and Notch opens, tells you what the plugin is, and installs it only if you say yes.</p>
+<p class="trust"><b>Only install plugins you trust.</b> A plugin is a program that runs as you, with the same access to your files and accounts. What it says it uses is the author’s word, not a limit. Notch asks before it first runs a plugin, refuses ones that read the keyboard or capture the screen, and can stop them all at once.</p>
 </div>
-<div class="mk-grid" id="list" aria-live="polite"><p class="empty">Loading the plugin list…</p></div>
+</header>
 
-<div class="mk-make">
-<div><h2>Make your own</h2><p>A plugin is a small .NET library with a <code>plugin.json</code>, published as one .zip on a GitHub release. To be listed here, open a pull request that adds it to <a href="https://github.com/Brick-Bread/WNotch/blob/main/site/plugins/registry.json"><code>site/plugins/registry.json</code></a>.</p></div>
-<div class="links"><a class="mk-src" href="https://github.com/Brick-Bread/WNotch/blob/main/docs/plugins.md">Plugin guide</a><a class="mk-src" href="https://github.com/Brick-Bread/WNotch/blob/main/docs/publishing.md">Getting listed</a><a class="mk-src" href="https://github.com/Brick-Bread/WNotch/tree/main/samples">Samples</a></div>
+<div class="find">
+<input id="q" type="search" placeholder="Search plugins" aria-label="Search plugins">
+<div id="chips" role="group" aria-label="Filter by tag"></div>
+<span id="count" aria-live="polite"></span>
 </div>
+<div id="list"><p class="empty">Loading the plugin list…</p></div>
+
+<section class="make">
+<h2>Make your own</h2>
+<div><p>A plugin is a small .NET library with a <code>plugin.json</code>, published as one .zip on a GitHub release. To be listed here, open a pull request that adds it to <a href="https://github.com/Brick-Bread/WNotch/blob/main/site/plugins/registry.json"><code>site/plugins/registry.json</code></a>.</p>
+<p class="links"><a href="https://github.com/Brick-Bread/WNotch/blob/main/docs/plugins.md">Plugin guide</a><a href="https://github.com/Brick-Bread/WNotch/blob/main/docs/publishing.md">Getting listed</a><a href="https://github.com/Brick-Bread/WNotch/tree/main/samples">Samples</a></p></div>
+</section>
 </main>
-</div>
-<footer>Notch is open source. <a href="https://github.com/Brick-Bread/WNotch/blob/main/LICENSE">Licence</a> · <a href="https://github.com/Brick-Bread/WNotch">GitHub</a></footer>
+<footer><span>Notch is open source.</span><a href="https://github.com/Brick-Bread/WNotch/blob/main/LICENSE">Licence</a><a href="https://github.com/Brick-Bread/WNotch">GitHub</a><a href="./">Home</a></footer>
 
 <script>
 (() => {
@@ -50,7 +51,7 @@
     return node;
   };
 
-  function install(plugin, card, link) {
+  function install(plugin, card) {
     // If Notch handles the link, this page loses focus almost at once. If nothing happened, say what to do.
     let left = false;
     const away = () => { left = true; };
@@ -70,15 +71,9 @@
   }
 
   // The first Notch release that offered each plugin API version (see "Compatibility" in docs/plugins.md).
-  const API_SINCE = {1: '0.4.0', 2: '0.5.0', 3: '0.6.0', 4: '0.6.1', 5: '0.7.0', 6: '0.9.0'};
+  const API_SINCE = {1: '0.4.0', 2: '0.5.0', 3: '0.6.0', 4: '0.6.1', 5: '0.7.0', 6: '0.9.0', 7: '0.12.0', 8: '0.18.0', 9: '0.19.0', 10: '0.20.0', 11: '0.23.0', 12: '0.24.0', 13: '0.26.0'};
 
-  const ICON = {
-    check: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0 1.5 2.5v5c0 4 2.7 6.7 6.5 8.5 3.8-1.8 6.5-4.5 6.5-8.5v-5L8 0Zm-1 11L4 8l1.2-1.2L7 8.6l3.8-3.8L12 6l-5 5Z"/></svg>',
-    code: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 4-4 4 4 4M11 4l4 4-4 4"/></svg>',
-  };
   const hue = id => { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
-  const html = (name, markup, props = {}) => Object.assign(el(name, props), {innerHTML: markup});
-
   // A plugin's repository can carry its own listing: description.md and logo.png (or logo.webp) in its root.
   const raw = (repo, file) => 'https://raw.githubusercontent.com/' + repo + '/HEAD/' + file;
 
@@ -128,7 +123,7 @@
         holder.replaceChildren(body);
         setTimeout(() => {
           if (body.scrollHeight <= body.clientHeight + 2) { body.classList.remove('clamped'); return; }
-          const more = el('button', {type: 'button', className: 'mk-more', textContent: 'Show more'});
+          const more = el('button', {type: 'button', className: 'more', textContent: 'Show more'});
           more.onclick = () => { const open = body.classList.toggle('clamped'); more.textContent = open ? 'Show more' : 'Show less'; };
           holder.append(more);
         }, 50);
@@ -159,35 +154,31 @@
     list.replaceChildren();
     if (!shown.length) { list.append(el('p', {className: 'empty', textContent: plugins.length ? 'No plugin matches.' : 'No plugins are listed yet.'})); return; }
     for (const p of shown) {
-      const card = el('article', {className: 'mk-card'});
-      const icon = el('div', {className: 'mk-icon', textContent: (p.name.match(/[A-Za-z0-9]/) || ['?'])[0].toUpperCase()});
+      const card = el('article');
+      const icon = el('div', {className: 'icon', textContent: (p.name.match(/[A-Za-z0-9]/) || ['?'])[0].toUpperCase()});
       icon.setAttribute('aria-hidden', 'true');
       logo(icon, p.repository);
       icon.style.setProperty('--h', hue(p.id));
-      const title = el('h3', {textContent: p.name});
-      if (p.verified) title.append(html('span', ICON.check + 'Verified', {className: 'mk-badge', title: 'The Notch maintainers have read this plugin’s code'}));
-      card.append(el('div', {className: 'mk-head'}, icon,
-        el('div', {className: 'mk-title'}, title, el('p', {className: 'mk-by', textContent: p.author || p.repository}))));
-      const desc = el('div', {className: 'mk-desc'});
+      const who = el('div', {}, el('h2', {textContent: p.name}), el('p', {textContent: 'by ' + (p.author || p.repository)}));
+      if (p.verified) who.append(el('p', {className: 'read', textContent: 'Verified: we have read its code'}));
+
+      const desc = el('div', {className: 'desc'});
       if (p.description) desc.append(el('p', {textContent: p.description}));
-      card.append(desc);
       describe(card, desc, p.repository);
 
-      const group = (label, ...pills) => card.append(el('div', {className: 'mk-group'},
-        label ? el('span', {className: 'mk-label', textContent: label}) : '', el('div', {className: 'mk-meta'}, ...pills)));
-      const pill = (cls, text, title) => el('span', {className: 'pill ' + cls, textContent: text, title: title || ''});
-
-      const basics = p.tags.map(x => pill('tag', x));
-      if (p.apiVersion) basics.unshift(pill('api', API_SINCE[p.apiVersion] ? 'Made for Notch ' + API_SINCE[p.apiVersion] + ' and above' : 'Plugin API ' + p.apiVersion, 'Plugin API ' + p.apiVersion));
-      if (basics.length) group('', ...basics);
-      group('Permissions used', ...(p.permissions.length
-        ? p.permissions.map(x => pill('perm', PERM[x] || x))
-        : [pill('none', 'None stated', 'The author does not say what it uses. Treat it as able to do anything.')]));
+      const facts = el('dl');
+      const fact = (label, text, cls, title) => facts.append(el('div', {className: cls || '', title: title || ''}, el('dt', {textContent: label}), el('dd', {textContent: text})));
+      if (p.permissions.length) fact('Uses', p.permissions.map(x => PERM[x] || x).join('. '), 'perm');
+      else fact('Uses', 'The author doesn’t say. Treat it as able to do anything.', 'none');
+      if (p.apiVersion) fact('Needs', API_SINCE[p.apiVersion] ? 'Notch ' + API_SINCE[p.apiVersion] + ' or later' : 'Plugin API ' + p.apiVersion, '', 'Plugin API ' + p.apiVersion);
+      if (p.tags.length) fact('Tags', p.tags.join(', '));
 
       const button = el('a', {className: 'btn', href: 'notch://install?id=' + encodeURIComponent(p.id), textContent: 'Install'});
-      button.addEventListener('click', () => install(p, card, button));
-      card.append(el('div', {className: 'mk-actions'}, button,
-        html('a', ICON.code + 'Source', {className: 'mk-src', href: 'https://github.com/' + p.repository})));
+      button.setAttribute('aria-label', 'Install ' + p.name);
+      const body = el('div', {className: 'body'}, desc, facts, el('p', {className: 'act'}, button,
+        el('a', {href: 'https://github.com/' + p.repository, textContent: 'Source code'})));
+      button.addEventListener('click', () => install(p, body));
+      card.append(el('div', {className: 'who'}, icon, who), body);
       list.append(card);
     }
   }
@@ -197,7 +188,7 @@
     chipBox.replaceChildren();
     if (!tags.length) return;
     for (const t of ['', ...tags]) {
-      const chip = el('button', {type: 'button', className: 'chip', textContent: t || 'All'});
+      const chip = el('button', {type: 'button', textContent: t || 'All'});
       chip.setAttribute('aria-pressed', String(t === tag));
       chip.onclick = () => { tag = t; chips(); render(); };
       chipBox.append(chip);
