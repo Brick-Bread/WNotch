@@ -10,7 +10,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="media/fonts/ArchivoVariable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css?v=5">
-<link rel="stylesheet" href="plugins.css?v=5">
+<link rel="stylesheet" href="plugins.css?v=6">
 </head>
 <body>
 <header class="top"><a class="word" href="./">Notch</a><nav><a href="./#styles">Styles</a><a href="./#all">Features</a><a href="plugins.html" aria-current="page">Plugins</a><a href="https://github.com/Brick-Bread/WNotch">GitHub</a></nav></header>
@@ -20,7 +20,7 @@
 <h1>Plugins</h1>
 <div>
 <p class="intro">Add things to the notch, or restyle all of it. Press Install and Notch opens, tells you what the plugin is, and installs it only if you say yes.</p>
-<p class="trust"><b>Only install plugins you trust.</b> A plugin is a program that runs as you, with the same access to your files and accounts. What it says it uses is the author’s word, not a limit. Notch asks before it first runs a plugin, refuses ones that read the keyboard or capture the screen, and can stop them all at once.</p>
+<p class="trust"><b>Only install plugins you trust.</b> A plugin is a program that runs as you, with the same access to your files and accounts. What it says it uses is the author’s word, not a limit. Notch asks before it first runs a plugin, and again if its files change. It looks for the known ways of reading the keyboard or capturing the screen and refuses what it finds, but it can’t catch everything. You can stop all plugins at once.</p>
 </div>
 </header>
 
@@ -62,7 +62,7 @@
       if (left || card.querySelector('.fallback')) return;
       const copy = el('button', {type: 'button', textContent: 'Copy'});
       copy.onclick = () => navigator.clipboard?.writeText(plugin.repository).then(() => { copy.textContent = 'Copied'; });
-      card.append(el('div', {className: 'fallback'},
+      card.append(el('div', {className: 'fallback', role: 'status'},
         'Nothing opened? Notch has to be installed (version 0.10 or later). ',
         el('a', {href: 'https://github.com/Brick-Bread/WNotch/releases/latest', textContent: 'Get Notch'}),
         '. Or in Notch, open Settings, Plugins, and paste ',
@@ -124,7 +124,8 @@
         setTimeout(() => {
           if (body.scrollHeight <= body.clientHeight + 2) { body.classList.remove('clamped'); return; }
           const more = el('button', {type: 'button', className: 'more', textContent: 'Show more'});
-          more.onclick = () => { const open = body.classList.toggle('clamped'); more.textContent = open ? 'Show more' : 'Show less'; };
+          more.setAttribute('aria-expanded', 'false');
+          more.onclick = () => { const open = body.classList.toggle('clamped'); more.setAttribute('aria-expanded', String(!open)); more.textContent = open ? 'Show more' : 'Show less'; };
           holder.append(more);
         }, 50);
       })
@@ -160,7 +161,7 @@
       logo(icon, p.repository);
       icon.style.setProperty('--h', hue(p.id));
       const who = el('div', {}, el('h2', {textContent: p.name}), el('p', {textContent: 'by ' + (p.author || p.repository)}));
-      if (p.verified) who.append(el('p', {className: 'read', textContent: 'Verified: we have read its code'}));
+      if (p.verified) who.append(el('p', {className: 'read', textContent: 'Verified: we have read the code of a release'}));
 
       const desc = el('div', {className: 'desc'});
       if (p.description) desc.append(el('p', {textContent: p.description}));
@@ -199,7 +200,8 @@
   fetch('plugins/registry.json', {cache: 'no-cache'})
     .then(r => r.ok ? r.json() : Promise.reject(r.status))
     .then(data => {
-      plugins = (data.plugins || []).map(p => ({...p, tags: p.tags || [], permissions: p.permissions || []}));
+      const gone = (data.revoked || []).filter(r => !r.sha256).map(r => (r.id || r).toString().toLowerCase());
+      plugins = (data.plugins || []).filter(p => !gone.includes(p.id.toLowerCase())).map(p => ({...p, tags: p.tags || [], permissions: p.permissions || []}));
       chips(); render();
     })
     .catch(() => { list.replaceChildren(el('p', {className: 'empty', textContent: 'The plugin list could not be loaded. Try again in a moment.'})); });

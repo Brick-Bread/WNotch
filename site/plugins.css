@@ -7,7 +7,7 @@ main{padding:0 clamp(20px,5vw,72px)}
 .trust{margin-top:22px;max-width:66ch;font-size:15.5px;color:var(--soft)}.trust b{color:var(--ink)}
 
 .find{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center;padding:12px 0;background:var(--paper);border-bottom:1px solid var(--ink)}
-.find input{flex:0 1 300px;min-width:0;padding:9px 12px;border:1px solid var(--rule);border-radius:6px;background:var(--paper);color:var(--ink);font:inherit;font-size:16px}
+.find input{flex:0 1 300px;min-width:0;padding:9px 12px;border:1px solid var(--soft);border-radius:6px;background:var(--paper);color:var(--ink);font:inherit;font-size:16px}
 #chips{display:flex;flex-wrap:wrap;gap:4px 16px}
 #chips button{padding:6px 0;border:0;background:none;color:var(--soft);font:inherit;font-size:15px;cursor:pointer}
 #chips button:hover{color:var(--ink)}#chips button[aria-pressed=true]{color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:.35em;text-decoration-thickness:2px}
