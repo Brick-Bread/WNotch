@@ -790,6 +790,9 @@ public partial class NotchWindow : Window
             // ShowActivated is off, so coming back does not take the keyboard.
             Show();
             Reposition();
+
+            // First, so what came in meanwhile is shown over the window under the notch and not taken as seen.
+            CheckWindowsUnder();
             RefreshNow();
         }
     }
@@ -1269,11 +1272,6 @@ public partial class NotchWindow : Window
         }
 
         if (shown && !again)
-        {
-            return;
-        }
-
-        if (element.Opacity >= 0.99 && !again && element.HasAnimatedProperties)
         {
             return;
         }

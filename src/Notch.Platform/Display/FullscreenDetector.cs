@@ -41,8 +41,7 @@ public static unsafe class FullscreenDetector
                 && hwnd != shell
                 && IsApplicationWindow(hwnd, out long exStyle)
                 && (exStyle & NativeMethods.WS_EX_TOPMOST) == 0
-                && NativeMethods.GetWindowRect(hwnd, out RECT rect)
-                && PixelRect.From(rect) is { Width: > 1, Height: > 1 } bounds
+                && VisibleBounds(hwnd) is { Width: > 1, Height: > 1 } bounds
                 && bounds.Intersects(area)
                 && !IsShellClass(hwnd))
             {
@@ -52,6 +51,16 @@ public static unsafe class FullscreenDetector
 
         return false;
     }
+
+    /// <summary>
+    /// The part of a window that can be seen. GetWindowRect counts the invisible border it is resized by as well, which
+    /// for a window maximised on one display hangs a few pixels into the next.
+    /// </summary>
+    private static PixelRect VisibleBounds(nint hwnd) =>
+        NativeMethods.DwmGetWindowAttribute(hwnd, NativeMethods.DWMWA_EXTENDED_FRAME_BOUNDS, out RECT rect, sizeof(RECT)) == 0
+            || NativeMethods.GetWindowRect(hwnd, out rect)
+            ? PixelRect.From(rect)
+            : default;
 
     /// <summary>The application windows that overlap the display, uppermost first.</summary>
     private static IEnumerable<StackedWindow> WindowsOn(DisplayInfo display, nint ownWindow, nint shell)

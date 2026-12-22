@@ -94,7 +94,7 @@ public partial class NotchWindow
         }
 
         _popUpEnd.Stop();
-        if (_aside && _stepAside.Until is { } until)
+        if (_aside && !_hiddenForFullscreen && _stepAside.Until is { } until)
         {
             TimeSpan left = until - DateTime.UtcNow;
             _popUpEnd.Interval = left > TimeSpan.FromMilliseconds(20) ? left : TimeSpan.FromMilliseconds(20);
