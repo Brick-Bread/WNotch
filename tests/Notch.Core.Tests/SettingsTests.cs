@@ -55,39 +55,39 @@ public class SettingsTests
     }
 
     [Fact]
-    public void Look_defaults_to_classic_with_blur_and_is_saved_by_name()
+    public void Look_defaults_to_minimal_in_its_own_colour_and_is_saved_by_name()
     {
         WithStore(store =>
         {
             AppSettings fresh = store.Load();
-            Assert.Equal(NotchLook.Classic, fresh.Look);
+            Assert.Equal(NotchLook.Minimal, fresh.Look);
+            Assert.Equal(AppSettings.NoAccent, fresh.AccentColor);
             Assert.True(fresh.BlurBehindGlass);
 
-            store.Save(new AppSettings { Look = NotchLook.Hairline, BlurBehindGlass = false });
+            store.Save(new AppSettings { Look = NotchLook.Techy, BlurBehindGlass = false });
 
-            Assert.Contains("\"Look\": \"Hairline\"", File.ReadAllText(store.FilePath));
+            Assert.Contains("\"Look\": \"Techy\"", File.ReadAllText(store.FilePath));
             AppSettings saved = store.Load();
-            Assert.Equal(NotchLook.Hairline, saved.Look);
+            Assert.Equal(NotchLook.Techy, saved.Look);
             Assert.False(saved.BlurBehindGlass);
         });
     }
 
     [Theory]
-    [InlineData(NotchLook.Classic, false, null)]
-    [InlineData(NotchLook.Classic, true, null)]
+    [InlineData(NotchLook.Minimal, false, "MinimalDark")]
     [InlineData(NotchLook.Glassy, false, "GlassyDark")]
-    [InlineData(NotchLook.Paper, true, "PaperLight")]
-    [InlineData(NotchLook.Hairline, true, "HairlineLight")]
-    [InlineData((NotchLook)42, false, null)]
-    public void Each_look_but_classic_has_a_dictionary_per_theme(NotchLook look, bool light, string? expected) =>
+    [InlineData(NotchLook.Playful, true, "PlayfulLight")]
+    [InlineData(NotchLook.Techy, true, "TechyLight")]
+    [InlineData((NotchLook)42, false, "MinimalDark")]
+    public void Each_look_has_a_dictionary_per_theme(NotchLook look, bool light, string expected) =>
         Assert.Equal(expected, NotchLooks.DictionaryName(look, light));
 
     [Theory]
-    [InlineData(NotchLook.Classic, false)]
+    [InlineData(NotchLook.Minimal, false)]
     [InlineData(NotchLook.Glassy, true)]
-    [InlineData(NotchLook.Paper, false)]
-    [InlineData(NotchLook.Hairline, true)]
-    public void Only_the_see_through_looks_are_glass(NotchLook look, bool expected) =>
+    [InlineData(NotchLook.Playful, false)]
+    [InlineData(NotchLook.Techy, false)]
+    public void Only_the_see_through_look_is_glass(NotchLook look, bool expected) =>
         Assert.Equal(expected, NotchLooks.IsGlass(look));
 
     [Fact]
@@ -108,9 +108,9 @@ public class SettingsTests
     }
 
     [Fact]
-    public void Accent_defaults_to_a_preset_and_none_switches_it_off()
+    public void Accent_defaults_to_the_styles_own()
     {
-        Assert.NotNull(GlowColor.FromName(new AppSettings().AccentColor));
+        Assert.Null(GlowColor.FromName(new AppSettings().AccentColor));
         Assert.Null(GlowColor.FromName(AppSettings.NoAccent));
     }
 
@@ -194,8 +194,11 @@ public class SettingsTests
     [Theory]
     [InlineData("Frosted", NotchLook.Glassy)]
     [InlineData("Glassy", NotchLook.Glassy)]
-    [InlineData("Paper", NotchLook.Paper)]
-    [InlineData("Nonsense", NotchLook.Classic)]
+    [InlineData("Paper", NotchLook.Playful)]
+    [InlineData("Classic", NotchLook.Minimal)]
+    [InlineData("Hairline", NotchLook.Minimal)]
+    [InlineData("techy", NotchLook.Techy)]
+    [InlineData("Nonsense", NotchLook.Minimal)]
     public void Looks_saved_under_old_names_still_load(string saved, NotchLook expected)
     {
         string path = Path.Combine(Path.GetTempPath(), $"notch-look-{Guid.NewGuid():N}.json");

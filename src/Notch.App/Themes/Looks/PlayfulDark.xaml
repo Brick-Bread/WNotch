@@ -1,0 +1,28 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <!-- Playful & bold over Dark.xaml: its colours. The rest is in Playful.xaml. -->
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/Notch;component/Themes/Looks/Playful.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <SolidColorBrush x:Key="IslandBrush" Color="#121212" />
+    <SolidColorBrush x:Key="TextBrush" Color="#F4F1EA" />
+    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#A6F4F1EA" />
+    <SolidColorBrush x:Key="CardBrush" Color="#262626" />
+    <SolidColorBrush x:Key="ControlBrush" Color="#333333" />
+    <SolidColorBrush x:Key="HoverBrush" Color="#3D3D3D" />
+    <SolidColorBrush x:Key="PressedBrush" Color="#4A4A4A" />
+    <SolidColorBrush x:Key="SelectedBrush" Color="#D4FF3A" />
+    <SolidColorBrush x:Key="TrackBrush" Color="#444444" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#D4FF3A" />
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#40D4FF3A" />
+    <SolidColorBrush x:Key="AccentPressedBrush" Color="#59D4FF3A" />
+    <SolidColorBrush x:Key="OnAccentBrush" Color="#111111" />
+    <SolidColorBrush x:Key="WorkingBrush" Color="#7CD4FF" />
+    <SolidColorBrush x:Key="AttentionBrush" Color="#FF9A5C" />
+    <SolidColorBrush x:Key="DoneBrush" Color="#D4FF3A" />
+    <SolidColorBrush x:Key="DangerBrush" Color="#FF6B6B" />
+    <SolidColorBrush x:Key="TerminalBackgroundBrush" Color="#121212" />
+    <SolidColorBrush x:Key="TerminalForegroundBrush" Color="#F4F1EA" />
+</ResourceDictionary>

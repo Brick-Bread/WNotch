@@ -3,56 +3,62 @@ using System.Text.Json.Serialization;
 
 namespace Notch.Core.Settings;
 
-/// <summary>How the island is drawn, over the dark or light colours <see cref="NotchTheme"/> picks.</summary>
+/// <summary>
+/// The style of the whole notch, over the dark or light colours <see cref="NotchTheme"/> picks. The numbers are those
+/// of the looks each took over from, for settings saved with a number.
+/// </summary>
 public enum NotchLook
 {
-    /// <summary>A solid black or light island, as the Dynamic Island.</summary>
-    Classic,
+    /// <summary>Ultra minimal: pure black or white, light type, no panels, and Home as a plain list.</summary>
+    Minimal = 0,
 
     /// <summary>
     /// Glassy &amp; vivid: translucent glass over the desktop, blurred where Windows allows, washed in the colours of what
-    /// is playing, with large rounded type. Was "Frosted" before 0.25; settings saved with that name read as this.
+    /// is playing, with large rounded type.
     /// </summary>
-    Glassy,
+    Glassy = 1,
 
-    /// <summary>Warm paper with ink, or dark paper with cream ink; serif figures and a burnt-orange edge.</summary>
-    Paper,
+    /// <summary>Playful &amp; bold: tiles in solid colours, dot-matrix figures and big round corners.</summary>
+    Playful = 2,
 
-    /// <summary>Smoky glass with a one-pixel outline; panels have no fill and are set apart by hairlines.</summary>
-    Hairline,
+    /// <summary>Sharp &amp; techy: one-pixel outlines, monospaced figures, tight corners and a dense Home.</summary>
+    Techy = 4,
 }
 
 public static class NotchLooks
 {
     /// <summary>Whether the island is see-through in <paramref name="look"/>, so the desktop behind it can be blurred.</summary>
-    public static bool IsGlass(NotchLook look) => look is NotchLook.Glassy or NotchLook.Hairline;
+    public static bool IsGlass(NotchLook look) => look is NotchLook.Glassy;
 
     /// <summary>
-    /// The name of the look's resource dictionary for the dark or light colours, such as "GlassyLight",
-    /// or null for <see cref="NotchLook.Classic"/> and anything unknown, which are the colours alone.
+    /// The name of the look's resource dictionary for the dark or light colours, such as "GlassyLight".
+    /// Anything unknown is <see cref="NotchLook.Minimal"/>.
     /// </summary>
-    public static string? DictionaryName(NotchLook look, bool light) =>
-        look is NotchLook.Glassy or NotchLook.Paper or NotchLook.Hairline
-            ? $"{look}{(light ? "Light" : "Dark")}"
-            : null;
+    public static string DictionaryName(NotchLook look, bool light) =>
+        $"{(Enum.IsDefined(look) ? look : NotchLook.Minimal)}{(light ? "Light" : "Dark")}";
 }
 
-/// <summary>Reads and writes a <see cref="NotchLook"/> by name, also reading the names looks had in earlier versions.</summary>
+/// <summary>
+/// Reads and writes a <see cref="NotchLook"/> by name, also reading the names of the looks of earlier versions, each as
+/// the closest one there is now: Classic and Hairline (and anything unknown) are Minimal, Paper is Playful, and Frosted
+/// is Glassy.
+/// </summary>
 public sealed class NotchLookConverter : JsonConverter<NotchLook>
 {
     public override NotchLook Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         if (reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out int number))
         {
-            return Enum.IsDefined((NotchLook)number) ? (NotchLook)number : NotchLook.Classic;
+            return Enum.IsDefined((NotchLook)number) ? (NotchLook)number : NotchLook.Minimal;
         }
 
         string? name = reader.TokenType == JsonTokenType.String ? reader.GetString() : null;
-        return name switch
+        return name?.ToUpperInvariant() switch
         {
-            _ when string.Equals(name, "Frosted", StringComparison.OrdinalIgnoreCase) => NotchLook.Glassy,
+            "FROSTED" => NotchLook.Glassy,
+            "PAPER" => NotchLook.Playful,
             _ when Enum.TryParse(name, ignoreCase: true, out NotchLook look) && Enum.IsDefined(look) => look,
-            _ => NotchLook.Classic,
+            _ => NotchLook.Minimal,
         };
     }
 

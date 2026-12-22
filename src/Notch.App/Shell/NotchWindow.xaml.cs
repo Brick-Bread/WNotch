@@ -456,7 +456,9 @@ public partial class NotchWindow : Window
         _rimThickness = TryFindResource("IslandBorderThickness") is Thickness thickness ? thickness.Left : 0;
         _outlineDrawn = default;
         ApplyShape();
-        Refresh();
+
+        // The look may lay Home out another way, or colour its tiles.
+        LayoutHome();
     }
 
     /// <summary>True while restarting the app would interrupt something: the notch is open, a terminal session exists, or a timer is counting.</summary>

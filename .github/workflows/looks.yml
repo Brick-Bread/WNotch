@@ -1,0 +1,57 @@
+name: looks
+
+# Pictures of the notch in every style, dark and light, drawn by the app itself, so a change to the design can be
+# looked at before it is merged. They are kept as the run's "looks" artifact; nothing is published.
+on:
+  pull_request:
+    paths:
+      - src/**
+      - .github/workflows/looks.yml
+      - .github/looks-settings.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: looks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  looks:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build src/Notch.App -c Release -p:ContinuousIntegrationBuild=true
+      - name: Draw every style
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem src/Notch.App/bin/Release -Recurse -Filter Notch.exe | Select-Object -First 1).FullName
+          New-Item -ItemType Directory -Force "$env:APPDATA\Notch" | Out-Null
+          $failed = @()
+          $runs = foreach ($look in 'minimal', 'glassy', 'playful', 'techy') {
+            foreach ($theme in 'dark', 'light') { ,@("$look-$theme", @("--look=$look", "--theme=$theme")) }
+          }
+          $runs += ,@('new-age', @('--plugin-theme=notch.new-age/new-age'))
+          foreach ($run in $runs) {
+            Copy-Item .github/looks-settings.json "$env:APPDATA\Notch\settings.json" -Force
+            $out = Join-Path $PWD "looks/$($run[0])"
+            $arguments = @('--demo', '--with-settings', "--screenshots=`"$out`"") + $run[1]
+            $p = Start-Process $exe -ArgumentList $arguments -PassThru
+            if (-not $p.WaitForExit(150000)) { $p.Kill() }
+            $count = (Get-ChildItem $out -Filter *.png -ErrorAction SilentlyContinue).Count
+            Write-Host "$($run[0]): exit $($p.ExitCode), $count pictures"
+            if ($p.ExitCode -ne 0 -or $count -lt 12) { $failed += $run[0] }
+          }
+          Get-ChildItem "$env:LOCALAPPDATA\Notch" -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "== $($_.Name)"; Get-Content $_.FullName -Tail 60 }
+          if ($failed) { throw "Failed: $($failed -join ', ')" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: looks
+          path: looks
+          retention-days: 7
+          if-no-files-found: error

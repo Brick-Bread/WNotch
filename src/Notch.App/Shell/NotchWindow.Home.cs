@@ -15,7 +15,9 @@ public partial class NotchWindow
 {
     private const string HomeEditGlyph = "";
     private const string HomeDoneGlyph = "";
-    private const double HomeRowGap = 14;
+
+    /// <summary>The room between tiles, which a look sets.</summary>
+    private double HomeRowGap => TryFindResource("HomeGap") is double gap ? gap : 14;
 
     // Twice the height Home had before it could be changed, about; past this it scrolls.
     private const double MaxHomeHeight = 660;
@@ -141,7 +143,8 @@ public partial class NotchWindow
     /// </summary>
     private void BakeMediaWash()
     {
-        if (MediaArt.Background is not Brush art)
+        // Most looks have no wash; none is baked for them.
+        if (MediaArt.Background is not Brush art || TryFindResource("MediaWashOpacity") is 0.0)
         {
             MediaWash.Background = null;
             return;
@@ -194,7 +197,11 @@ public partial class NotchWindow
 
         // One grid of tiles, four columns wide, with gaps between them as columns and rows of their own. A row is as tall
         // as what is in it; a tile two rows tall shares its height out between them.
-        IReadOnlyList<HomeTile> tiles = HomeLayout.Place(HomeWidgets, w => _homeEditing || IsHomeWidgetShown(ViewFor(w)));
+        // In a look that lists them, each widget has a line of its own, whatever its size.
+        ApplyHomeLook();
+        IReadOnlyList<HomeTile> tiles = HomeLayout.Place(HomeWidgets, w => _homeEditing || IsHomeWidgetShown(ViewFor(w)), asList: _homeAsList);
+        double gap = HomeRowGap;
+        int colored = 0;
         if (tiles.Count > 0)
         {
             var grid = new Grid();
@@ -202,7 +209,7 @@ public partial class NotchWindow
             {
                 if (c > 0)
                 {
-                    grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(HomeRowGap) });
+                    grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(gap) });
                 }
 
                 grid.ColumnDefinitions.Add(new ColumnDefinition());
@@ -213,7 +220,7 @@ public partial class NotchWindow
             {
                 if (r > 0)
                 {
-                    grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(HomeRowGap) });
+                    grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(gap) });
                 }
 
                 grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -223,6 +230,7 @@ public partial class NotchWindow
             {
                 HomeView view = ViewFor(tile.Widget);
                 view.UpdateChrome(_homeEditing);
+                view.ApplyLook(_homeAsList, view.TakesTileColor && ThemeManager.HasTileColors ? ThemeManager.TileResources(colored++) : null);
                 Grid.SetColumn(view.Host, tile.Column * 2);
                 Grid.SetColumnSpan(view.Host, (tile.Columns * 2) - 1);
                 Grid.SetRow(view.Host, tile.Row * 2);
@@ -240,6 +248,71 @@ public partial class NotchWindow
         UpdateStatsTimer();
         InvalidateHomeHeight();
         Refresh();
+    }
+
+    /// <summary>Home is a plain list in the look showing, rather than a grid of tiles.</summary>
+    private bool _homeAsList;
+
+    /// <summary>The look showing has a line of system figures on top of Home.</summary>
+    private bool _statusStrip;
+
+    private readonly Dictionary<string, TextBlock> _statusValues = [];
+
+    /// <summary>Takes from the look how Home is laid out, and colours the Stats tab's tiles as Home's.</summary>
+    private void ApplyHomeLook()
+    {
+        _homeAsList = TryFindResource("HomeAsList") is true;
+        _statusStrip = TryFindResource("HomeStatusStrip") is true;
+        HomeStatus.Visibility = _statusStrip ? Visibility.Visible : Visibility.Collapsed;
+        HomeStatus.Margin = new Thickness(0, 0, 0, HomeRowGap);
+        if (_statusStrip && _statusValues.Count == 0)
+        {
+            foreach (string name in new[] { "", "CPU", "MEM", "GPU", "DOWN", "UP", "BAT" })
+            {
+                var name_ = new TextBlock { Text = name, FontSize = 10.5, Margin = new Thickness(_statusValues.Count == 0 ? 0 : 14, 0, 5, 0) };
+                var value = new TextBlock { Text = "–", FontSize = 10.5, FontWeight = FontWeights.Medium };
+                foreach (TextBlock part in new[] { name_, value })
+                {
+                    part.SetResourceReference(TextBlock.FontFamilyProperty, "CodeFontFamily");
+                }
+
+                name_.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryTextBrush");
+                name_.Visibility = name.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+                HomeStatusFigures.Children.Add(name_);
+                HomeStatusFigures.Children.Add(value);
+                _statusValues[name] = value;
+            }
+
+            TickHomeStatus(DateTime.Now);
+        }
+
+        for (int i = 0; i < StatsPanel.Children.Count; i++)
+        {
+            HomeView.Colour((FrameworkElement)StatsPanel.Children[i], ThemeManager.HasTileColors ? ThemeManager.TileResources(i) : null);
+        }
+    }
+
+    private void TickHomeStatus(DateTime now)
+    {
+        if (_statusStrip && _statusValues.TryGetValue("", out TextBlock? clock))
+        {
+            clock.Text = now.ToString("ddd d MMM  HH:mm").ToUpperInvariant();
+        }
+    }
+
+    private void ShowHomeStatus(SystemStats stats)
+    {
+        if (!_statusStrip || _statusValues.Count == 0)
+        {
+            return;
+        }
+
+        _statusValues["CPU"].Text = StatsFormat.Percent(stats.CpuUsage);
+        _statusValues["MEM"].Text = StatsFormat.Percent(stats.MemoryUsage);
+        _statusValues["GPU"].Text = stats.GpuUsage is { } gpu ? StatsFormat.Percent(gpu) : "n/a";
+        _statusValues["DOWN"].Text = StatsFormat.Rate(stats.DownloadBytesPerSecond);
+        _statusValues["UP"].Text = StatsFormat.Rate(stats.UploadBytesPerSecond);
+        _statusValues["BAT"].Text = stats.BatteryPercent is { } battery ? $"{battery}%" : "AC";
     }
 
     private HomeView ViewFor(HomeWidget widget)
@@ -334,6 +407,7 @@ public partial class NotchWindow
     private void TickHome()
     {
         DateTime now = DateTime.Now;
+        TickHomeStatus(now);
         foreach (HomeView view in _homeViews.Values.ToList())
         {
             view.Tick(now);
@@ -968,6 +1042,63 @@ public partial class NotchWindow
             (_host.Parent as Panel)?.Children.Remove(_host);
         }
 
+        /// <summary>
+        /// Whether the widget sits on one of the look's coloured tiles. Those that colour what they show by its state
+        /// (agents, deadlines, usage) and what plugins draw stay on a plain one, where every colour reads.
+        /// </summary>
+        public virtual bool TakesTileColor => Widget.Kind is not (WidgetKinds.Agents or WidgetKinds.Deadlines or WidgetKinds.Usage or WidgetKinds.Plugin or WidgetKinds.PluginWidget);
+
+        /// <summary>Puts the widget in the look: on a coloured tile or not, and with its name on top or, in a list, at the left.</summary>
+        public void ApplyLook(bool asList, ResourceDictionary? tile)
+        {
+            _ = Host;
+            _host.MinHeight = asList ? 0 : MinHeight;
+            Colour(_content!, tile);
+            if (_content is Border { Child: DockPanel { Children.Count: > 0 } dock })
+            {
+                var header = (FrameworkElement)dock.Children[0];
+                if (header is TextBlock or DockPanel)
+                {
+                    DockPanel.SetDock(header, asList ? Dock.Left : Dock.Top);
+                    header.Width = asList ? ListNameWidth : double.NaN;
+                    header.VerticalAlignment = asList ? VerticalAlignment.Top : VerticalAlignment.Stretch;
+                    header.Margin = asList ? new Thickness(0, 5, 14, 0) : default;
+                    if (header is DockPanel row)
+                    {
+                        // The name on top and the button under it, rather than side by side.
+                        foreach (Button button in row.Children.OfType<Button>())
+                        {
+                            DockPanel.SetDock(button, asList ? Dock.Bottom : Dock.Right);
+                            button.HorizontalAlignment = asList ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+                            button.Margin = asList ? new Thickness(0, 8, 0, 0) : new Thickness(0, -3, -6, -3);
+                        }
+                    }
+                }
+            }
+        }
+
+        private const double ListNameWidth = 104;
+
+        /// <summary>Gives a tile the look's colour and the ink that reads on it, or takes them away again.</summary>
+        public static void Colour(FrameworkElement card, ResourceDictionary? tile)
+        {
+            if (card.Resources.MergedDictionaries.Count == (tile is null ? 0 : 1) && (tile is null || ReferenceEquals(card.Resources.MergedDictionaries[0], tile)))
+            {
+                return;
+            }
+
+            card.Resources.MergedDictionaries.Clear();
+            if (tile is not null)
+            {
+                card.Resources.MergedDictionaries.Add(tile);
+                card.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "TextBrush");
+            }
+            else
+            {
+                card.ClearValue(System.Windows.Documents.TextElement.ForegroundProperty);
+            }
+        }
+
         public void UpdateChrome(bool editing)
         {
             Type = Owner.TypeOf(Widget) ?? Type;
@@ -984,6 +1115,7 @@ public partial class NotchWindow
             _chromeNote.Visibility = _chromeNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             _chrome.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
             _widthButton.Content = "\uE740";
+            _widthButton.Visibility = Owner._homeAsList ? Visibility.Collapsed : Visibility.Visible;
             _widthButton.ToolTip = $"Size: {Widget.TileSize} (click for {HomeLayout.NextSize(Widget.TileSize)})";
         }
 

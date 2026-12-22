@@ -1,0 +1,13 @@
+{
+  "HomeWidgets": [
+    { "Kind": "media", "Size": "Large", "Width": "Half" },
+    { "Kind": "timer", "Size": "Medium", "Width": "Half" },
+    { "Kind": "calendar", "Size": "Medium", "Width": "Half" },
+    { "Kind": "clock", "Size": "Small", "Width": "Half", "Options": { "title": "Tokyo", "zone": "Tokyo", "hours24": "true" } },
+    { "Kind": "weather", "Size": "Small", "Width": "Half", "Options": { "city": "London" } },
+    { "Kind": "stats", "Size": "Medium", "Width": "Half" },
+    { "Kind": "deadlines", "Size": "Medium", "Width": "Half" },
+    { "Kind": "note", "Size": "Medium", "Width": "Half", "Options": { "title": "Note", "text": "Try the new styles." } },
+    { "Kind": "launcher", "Size": "Medium", "Width": "Half", "Options": { "title": "Launcher", "items": "GitHub = https://github.com\nDocs = https://example.com" } }
+  ]
+}

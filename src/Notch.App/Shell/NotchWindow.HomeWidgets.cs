@@ -60,7 +60,7 @@ public partial class NotchWindow
     });
 
     /// <summary>Home has a stats widget on screen, which needs the sampler running as the Stats tab does.</summary>
-    private bool HomeShowsStats => _tab == NotchTab.Home && HomeViewsOf<StatsView>().Any();
+    private bool HomeShowsStats => _tab == NotchTab.Home && (_statusStrip || HomeViewsOf<StatsView>().Any());
 
     private void ShowHomeStats(SystemStats stats)
     {
@@ -68,6 +68,8 @@ public partial class NotchWindow
         {
             view.Show(stats);
         }
+
+        ShowHomeStatus(stats);
     }
 
     private void Notice(string id, string title, string? detail = null, GlowColor? color = null) => _activities.Publish(new Activity
@@ -90,7 +92,6 @@ public partial class NotchWindow
 
         protected override FrameworkElement CreateContent()
         {
-            _time.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFontFamily");
             var stack = new DockPanel();
             DockPanel.SetDock(_label, Dock.Top);
             DockPanel.SetDock(_date, Dock.Bottom);
@@ -170,7 +171,15 @@ public partial class NotchWindow
             foreach ((string key, string name, GlowColor color, bool chart) in chosen)
             {
                 var line = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
-                var value = new TextBlock { Text = "–", FontWeight = FontWeights.SemiBold, Foreground = ThemeManager.Brush(color), Typography = { NumeralAlignment = FontNumeralAlignment.Tabular } };
+                var value = new TextBlock { Text = "–", FontWeight = FontWeights.SemiBold, Typography = { NumeralAlignment = FontNumeralAlignment.Tabular } };
+
+                // On a coloured tile the figures are in its ink: a metric's own colour would not read on every one.
+                bool ink = ThemeManager.HasTileColors;
+                if (!ink)
+                {
+                    value.Foreground = ThemeManager.Brush(color);
+                }
+
                 DockPanel.SetDock(value, Dock.Right);
                 line.Children.Add(value);
                 line.Children.Add(Secondary(name, 12));
@@ -179,7 +188,7 @@ public partial class NotchWindow
                 Sparkline? sparkline = null;
                 if (charts && chart)
                 {
-                    sparkline = new Sparkline { Height = 18, Margin = new Thickness(0, 3, 0, 0), Stroke = ThemeManager.Brush(color) };
+                    sparkline = new Sparkline { Height = 18, Margin = new Thickness(0, 3, 0, 0), Stroke = ink ? Brushes.Black : ThemeManager.Brush(color) };
                     _rows.Children.Add(sparkline);
                 }
 
@@ -353,7 +362,6 @@ public partial class NotchWindow
 
         protected override FrameworkElement CreateContent()
         {
-            _temperature.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFontFamily");
             _glyph.SetResourceReference(TextBlock.FontFamilyProperty, "IconFont");
 
             var middle = new DockPanel();
@@ -447,7 +455,7 @@ public partial class NotchWindow
     {
         text.SetResourceReference(TextBlock.FontSizeProperty, "FigureFontSize");
         text.SetResourceReference(TextBlock.FontWeightProperty, "FigureFontWeight");
-        text.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFontFamily");
+        text.SetResourceReference(TextBlock.FontFamilyProperty, "FigureFontFamily");
         return text;
     }
 

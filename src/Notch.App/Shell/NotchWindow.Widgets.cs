@@ -137,7 +137,8 @@ public partial class NotchWindow
 
         static void Tint(TextBlock value, Sparkline? chart, GlowColor color)
         {
-            Brush brush = ThemeManager.Brush(color);
+            // On a coloured tile everything is in the tile's ink.
+            Brush brush = ThemeManager.HasTileColors ? Brushes.Black : ThemeManager.Brush(color);
             value.Foreground = brush;
             chart?.Stroke = brush;
         }
@@ -146,7 +147,7 @@ public partial class NotchWindow
     /// <summary>Green with plenty of charge, amber below half, red when low; plain when there is no battery.</summary>
     private void UpdateBatteryColor()
     {
-        if (_batteryPercent is { } percent)
+        if (_batteryPercent is { } percent && !ThemeManager.HasTileColors)
         {
             StatsBattery.Foreground = ThemeManager.Brush(percent <= 20 ? GlowColor.Red : percent <= 50 ? GlowColor.Amber : GlowColor.Green);
         }
@@ -371,7 +372,7 @@ public partial class NotchWindow
         _lastTimerDisplay = signature;
 
         TimerText.Text = display;
-        if (state == CountdownState.Idle)
+        if (state == CountdownState.Idle || ThemeManager.HasTileColors)
         {
             TimerText.ClearValue(TextBlock.ForegroundProperty);
         }

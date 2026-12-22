@@ -14,7 +14,7 @@ namespace Notch.App.Shell;
 /// <summary>
 /// Puts the theme the settings ask for into effect. The app's own look is Themes/Design.xaml
 /// (fonts, sizes, radii), Themes/Styles.xaml (control styles), one of Themes/Dark.xaml or
-/// Light.xaml (colours) and, unless the look is Classic, the look's dictionary for those colours
+/// Light.xaml (colours) and the look's dictionary for those colours
 /// (Themes/Looks), which replaces some of their keys. A theme offered by a plugin is a further
 /// resource dictionary merged after Dark or Light instead of a look, so it can replace any key of them. Everything in XAML refers to these keys with
 /// DynamicResource, so swapping dictionaries restyles the notch live.
@@ -62,11 +62,11 @@ internal static class ThemeManager
     /// <summary>Used instead of the saved look for this run (<c>--look=</c>, for development).</summary>
     public static NotchLook? LookOverride { get; set; }
 
-    /// <summary>The look showing: <see cref="NotchLook.Classic"/> while a plugin theme is.</summary>
-    public static NotchLook Look { get; private set; }
+    /// <summary>The look showing; none while a plugin theme is.</summary>
+    public static NotchLook? Look { get; private set; }
 
     /// <summary>Whether the island is see-through in the look showing, so the desktop behind it can be blurred.</summary>
-    public static bool IsGlass => NotchLooks.IsGlass(Look);
+    public static bool IsGlass => Look is { } look && NotchLooks.IsGlass(look);
 
     /// <summary>Whether the light theme is the one showing. For a plugin theme, whether it is built on the light one.</summary>
     public static bool IsLight { get; private set; }
@@ -122,8 +122,8 @@ internal static class ThemeManager
             : NotchThemes.IsLight(Override ?? settings.Theme, SystemTheme.AppsUseLightTheme);
 
         // A plugin theme is a whole look of its own, so the chosen look waits until it is gone.
-        NotchLook look = entry is null ? LookOverride ?? settings.Look : NotchLook.Classic;
-        string? lookName = NotchLooks.DictionaryName(look, light);
+        NotchLook? look = entry is null ? LookOverride ?? settings.Look : null;
+        string? lookName = look is { } chosen ? NotchLooks.DictionaryName(chosen, light) : null;
 
         string signature = $"{light}#{lookName}#{source}";
         if (signature != _signature)
@@ -162,13 +162,71 @@ internal static class ThemeManager
         _pluginSource = plugin is null ? null : source;
         ActivePluginTheme = entry?.Key;
         IsLight = light;
-        Look = lookName is null ? NotchLook.Classic : look;
+        Look = lookName is null ? null : look;
 
         // A theme that defines its own accent keeps it; otherwise the user's accent colour is laid over the theme.
         ApplyAccent(plugin is not null && Defines(plugin, "AccentBrush") ? null : GlowColor.FromName(settings.AccentColor));
+        Tiles.Clear();
+        FillInFromOthers();
         Generation++;
         Changed?.Invoke();
     }
+
+    /// <summary>
+    /// Keys that follow another one until a look sets them itself. Worked out here rather than given a value in
+    /// Design.xaml, so a plugin theme that sets the other key still gets both.
+    /// </summary>
+    private static void FillInFromOthers()
+    {
+        ResourceDictionary resources = Application.Current.Resources;
+        foreach ((string key, string source) in new[] { ("FigureFontFamily", "DisplayFontFamily"), ("MediaArtRadius", "CardRadius") })
+        {
+            resources.Remove(key);
+            if (Application.Current.TryFindResource(key) is null)
+            {
+                resources[key] = Application.Current.TryFindResource(source);
+            }
+        }
+
+        // The square before a label, for the looks that put one there, in the accent colour.
+        if (Application.Current.TryFindResource("AccentBrush") is SolidColorBrush accent)
+        {
+            var marker = new DrawingBrush(new GeometryDrawing(accent, null, new RectangleGeometry(new Rect(0, 0, 6, 6), 1, 1)))
+            {
+                Stretch = Stretch.None,
+                AlignmentX = AlignmentX.Left,
+                AlignmentY = AlignmentY.Center,
+            };
+            if (marker.CanFreeze)
+            {
+                marker.Freeze();
+            }
+
+            resources["LabelMarkerBrush"] = marker;
+        }
+    }
+
+    /// <summary>Whether the look sets Home's and Stats' tiles in solid colours of its own (TileBrush1 and on).</summary>
+    public static bool HasTileColors => Look is not null && Application.Current.TryFindResource("TileBrush1") is Brush;
+
+    /// <summary>What the <paramref name="index"/>th coloured tile puts in its own resources: its colour and the ink for it.</summary>
+    public static ResourceDictionary TileResources(int index)
+    {
+        if (Tiles.Count == 0)
+        {
+            for (int i = 1; Application.Current.TryFindResource($"TileBrush{i}") is Brush colour; i++)
+            {
+                var tile = new ResourceDictionary { Source = new Uri("/Notch;component/Themes/Looks/OnTile.xaml", UriKind.Relative) };
+                tile["CardBrush"] = colour;
+                tile["MediaTileBrush"] = colour;
+                Tiles.Add(tile);
+            }
+        }
+
+        return Tiles[index % Tiles.Count];
+    }
+
+    private static readonly List<ResourceDictionary> Tiles = [];
 
     /// <summary>A brush in <paramref name="color"/>, deepened in the light theme so it reads on the light island.</summary>
     public static SolidColorBrush Brush(GlowColor color, byte alpha = 0xFF)
@@ -209,12 +267,11 @@ internal static class ThemeManager
 
     /// <summary>
     /// How the terminal should look under the plugin theme or look in effect: xterm colours taken from the
-    /// theme's brushes, and its code font. Null under Notch's own Classic dark and light, whose colours the
-    /// page has built in.
+    /// theme's brushes, and its code font. Null with neither, when the page uses the colours it has built in.
     /// </summary>
     public static (JsonObject Palette, System.Drawing.Color? Background)? TerminalPalette()
     {
-        if (_plugin is null && Look == NotchLook.Classic)
+        if (_plugin is null && Look is null)
         {
             return null;
         }
@@ -369,7 +426,10 @@ internal static class ThemeManager
         "IconFont" => typeof(FontFamily),
         "CardPadding" => typeof(Thickness),
         _ when name.EndsWith("FontWeight", StringComparison.Ordinal) => typeof(FontWeight),
-        _ when name.EndsWith("FontSize", StringComparison.Ordinal) || name.StartsWith("MediaWash", StringComparison.Ordinal) || name == "MediaArtSize" => typeof(double),
+        _ when name.EndsWith("FontSize", StringComparison.Ordinal) || name.StartsWith("MediaWash", StringComparison.Ordinal) || name is "MediaArtSize" or "MediaBarHeight" or "HomeGap" => typeof(double),
+        "MediaTilePadding" => typeof(Thickness),
+        "HomeAsList" or "HomeStatusStrip" => typeof(bool),
+        "MediaArtTransform" => typeof(Transform),
         _ when name.EndsWith("Brush", StringComparison.Ordinal) => typeof(Brush),
         _ when name.EndsWith("FontFamily", StringComparison.Ordinal) => typeof(FontFamily),
         _ when name.EndsWith("Radius", StringComparison.Ordinal) => typeof(CornerRadius),

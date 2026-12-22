@@ -52,7 +52,7 @@ public sealed class AppSettings
 
     /// <summary>How the island is drawn over the <see cref="Theme"/> colours. A plugin theme replaces it while one is chosen.</summary>
     [JsonConverter(typeof(NotchLookConverter))]
-    public NotchLook Look { get; set; } = NotchLook.Classic;
+    public NotchLook Look { get; set; } = NotchLook.Minimal;
 
     /// <summary>
     /// Blur the desktop behind the island in a glass look (<see cref="NotchLooks.IsGlass"/>). Windows draws the
@@ -62,9 +62,9 @@ public sealed class AppSettings
 
     /// <summary>
     /// Name of the <see cref="GlowColor"/> preset that tints buttons, bars and the selected tab.
-    /// Anything that is not a preset, such as <see cref="NoAccent"/>, leaves them uncoloured.
+    /// Anything that is not a preset, such as <see cref="NoAccent"/>, leaves them in the look's own colour.
     /// </summary>
-    public string AccentColor { get; set; } = nameof(GlowColor.Blue);
+    public string AccentColor { get; set; } = NoAccent;
 
     public const string NoAccent = "None";
 

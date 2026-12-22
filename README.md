@@ -56,7 +56,7 @@
     <td width="50%" valign="top">
       <img src="site/themes/new-age/home.webp" alt="The New Age theme">
       <h3>🎨 Make it yours</h3>
-      A notch or a floating island, at the top of the screen or in the taskbar. Dark, light or following Windows, an accent colour, four looks including the new Glassy &amp; vivid, smooth, bouncy, snappy or gentle motion, and themes from plugins. Home is a bento grid of tiles you size and arrange, and the notch opens to the same width it has when closed.
+      A notch or a floating island, at the top of the screen or in the taskbar. Dark, light or following Windows, an accent colour, four styles (Ultra minimal, Glassy &amp; vivid, Playful &amp; bold, Sharp &amp; techy), smooth, bouncy, snappy or gentle motion, and themes from plugins. Home is a bento grid of tiles you size and arrange, and the notch opens to the same width it has when closed.
     </td>
   </tr>
 </table>

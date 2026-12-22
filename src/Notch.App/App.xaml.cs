@@ -218,7 +218,7 @@ public partial class App : Application
             ThemeManager.Override = theme;
         }
 
-        // --look=classic|frosted|paper|hairline shows that look for this run only.
+        // --look=glassy|techy|playful|minimal shows that look for this run only.
         if (Enum.TryParse(Option(e, "--look="), ignoreCase: true, out NotchLook look))
         {
             ThemeManager.LookOverride = look;

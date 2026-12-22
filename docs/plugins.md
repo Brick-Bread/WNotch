@@ -705,7 +705,7 @@ host.Bus.Subscribe("notch.timer", message =>
 
 ## Themes: restyling the whole notch
 
-`host.Themes` (API 6) lets a plugin offer a look for the whole notch. The user picks it under **Plugin theme** in Settings, and it replaces the Dark / Light / Follow Windows choice, and the Look (Classic, Glassy, Paper, Hairline), for as long as it is picked. A plugin can offer several themes, and a plugin that does nothing else is a fine plugin: [`samples/NeonTheme`](../samples/NeonTheme) is one, and so is [`builtin/NewAgeTheme`](../builtin/NewAgeTheme), the New Age theme that ships with Notch, which also shows a theme bringing its own fonts.
+`host.Themes` (API 6) lets a plugin offer a look for the whole notch. The user picks it under **Plugin theme** in Settings, and it replaces the Dark / Light / Follow Windows choice, and the Style (Ultra minimal, Glassy & vivid, Playful & bold, Sharp & techy), for as long as it is picked. A plugin can offer several themes, and a plugin that does nothing else is a fine plugin: [`samples/NeonTheme`](../samples/NeonTheme) is one, and so is [`builtin/NewAgeTheme`](../builtin/NewAgeTheme), the New Age theme that ships with Notch, which also shows a theme bringing its own fonts.
 
 ```csharp
 public void Start(IPluginHost host) =>
@@ -748,6 +748,13 @@ The theme itself is a XAML file whose root element is a `ResourceDictionary`. Sh
 | `TimerFontSize` | double | The timer's digits. Default 40. |
 | `MediaArtSize` | double | The artwork on the media card, square. Default 96. |
 | `MediaTitleFontSize`, `MediaTitleFontWeight`, `MediaArtistFontSize` | double, FontWeight, double | The song's title and artist. Default 15, SemiBold, 13. |
+| `FigureFontFamily` | FontFamily | The font of the figures alone, where they should differ from `DisplayFontFamily`, which is the default. |
+| `MediaArtRadius`, `MediaBarHeight` | CornerRadius, double | The corners of the artwork (default: `CardRadius`) and the thickness of the bar under the song (default 4). |
+| `MediaArtTransform`, `MediaArtShadowBrush` | RotateTransform or another Transform, Brush | Turns the artwork, and draws a hard shadow behind it. None by default. |
+| `MediaTileBrush`, `MediaTileBorderBrush`, `MediaTilePadding` | Brush, Brush, Thickness | A panel behind the media card. None by default. |
+| `IslandPatternBrush` | Brush | A pattern over the open island, under its content. None by default. |
+| `HomeGap` | double | The room between Home's tiles. Default 14. |
+| `HomeAsList`, `HomeStatusStrip` | Boolean | Home as a list with each widget's name at the left, and a line of system figures on top of Home. Both off by default. |
 | `MediaWashOpacity`, `MediaWashWidth`, `MediaWashHeight` | double | The artwork's colour washed over the island behind the media card. Default 0.4, 340 by 240. |
 | `TerminalBackgroundBrush`, `TerminalForegroundBrush`, `TerminalCursorBrush`, `TerminalSelectionBrush` | Brush | Terminal colours. They default to `IslandBrush` and `TextBrush` (solid colours only). |
 | `TerminalAnsi0Brush` … `TerminalAnsi15Brush` | Brush | The terminal's 16 ANSI colours, black to bright white. Left out, they come from the base theme's palette. |

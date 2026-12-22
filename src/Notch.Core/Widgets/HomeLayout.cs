@@ -296,8 +296,9 @@ public static class HomeLayout
     /// <summary>
     /// Places the tiles on the grid in list order, each in the first place from the top left where it fits, so a small
     /// tile can fill a gap a larger one left. Widgets that are not <paramref name="shown"/> take no room.
+    /// With <paramref name="asList"/> each has a whole row, for the looks that list them.
     /// </summary>
-    public static IReadOnlyList<HomeTile> Place(IEnumerable<HomeWidget> widgets, Func<HomeWidget, bool>? shown = null, int columns = Columns)
+    public static IReadOnlyList<HomeTile> Place(IEnumerable<HomeWidget> widgets, Func<HomeWidget, bool>? shown = null, int columns = Columns, bool asList = false)
     {
         var taken = new List<bool[]>();
         var tiles = new List<HomeTile>();
@@ -319,7 +320,7 @@ public static class HomeLayout
 
         foreach (HomeWidget widget in widgets.Where(w => shown?.Invoke(w) ?? true))
         {
-            (int width, int height) = Span(widget.TileSize);
+            (int width, int height) = asList ? (columns, 1) : Span(widget.TileSize);
             width = Math.Min(width, columns);
             for (int row = 0; ; row++)
             {

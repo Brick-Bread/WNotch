@@ -89,7 +89,7 @@ public partial class SettingsWindow : Window
 
         Position.SelectedIndex = (int)settings.Position;
         IslandStyle.SelectedIndex = (int)settings.Style;
-        Look.SelectedIndex = (int)settings.Look;
+        Look.SelectedValue = settings.Look.ToString();
         BlurBehindGlass.IsChecked = settings.BlurBehindGlass;
         ListAccents(settings.AccentColor);
         StartWithWindows.IsChecked = StartupRegistration.IsEnabled;
@@ -431,7 +431,7 @@ public partial class SettingsWindow : Window
         PluginThemeProblem.Visibility = ThemeManager.Problem is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    /// <param name="chosen">Name of the accent to show as picked; an unknown name picks "no accent".</param>
+    /// <param name="chosen">Name of the accent to show as picked; an unknown name picks the style's own.</param>
     private void ListAccents(string chosen)
     {
         var style = (Style)AccentSwatches.FindResource("Swatch");
@@ -449,8 +449,8 @@ public partial class SettingsWindow : Window
             });
         }
 
-        // The last swatch switches the accent off; it is drawn in the window's own text colour.
-        var none = new RadioButton { Style = style, Tag = AppSettings.NoAccent, ToolTip = "No accent colour", IsChecked = !known };
+        // The last swatch leaves the accent to the style; it is drawn in the window's own text colour.
+        var none = new RadioButton { Style = style, Tag = AppSettings.NoAccent, ToolTip = "The style's own colour", IsChecked = !known };
         none.SetBinding(BackgroundProperty, new Binding(nameof(Foreground)) { Source = this });
         AccentSwatches.Children.Add(none);
     }
@@ -523,7 +523,7 @@ public partial class SettingsWindow : Window
         _settings.ShelfOpensOnDrag = ShelfOpensOnDrag.IsChecked == true;
         _settings.Theme = (NotchTheme)Math.Max(0, Theme.SelectedIndex);
         _settings.PluginTheme = _chosenPluginTheme;
-        _settings.Look = (NotchLook)Math.Max(0, Look.SelectedIndex);
+        _settings.Look = Enum.TryParse(Look.SelectedValue as string, out NotchLook look) ? look : NotchLook.Minimal;
         _settings.BlurBehindGlass = BlurBehindGlass.IsChecked == true;
         _settings.Position = (NotchPosition)Math.Max(0, Position.SelectedIndex);
         _settings.Style = (NotchStyle)Math.Max(0, IslandStyle.SelectedIndex);

@@ -268,4 +268,16 @@ public class HomeLayoutTests
         Assert.Contains("temperature_unit=fahrenheit", url);
         Assert.Contains("name=San%20Francisco", OpenMeteo.GeocodeUrl(" San Francisco "));
     }
+
+    [Fact]
+    public void As_a_list_every_widget_has_a_row_of_its_own()
+    {
+        HomeWidget[] widgets = [new() { Kind = "clock" }, new() { Kind = "weather" }, new() { Kind = "todo" }];
+        widgets[0].SetSize(WidgetSize.Small);
+        widgets[1].SetSize(WidgetSize.Large);
+
+        IReadOnlyList<HomeTile> tiles = HomeLayout.Place(widgets, w => w.Kind != "todo", asList: true);
+
+        Assert.Equal([(0, 0, HomeLayout.Columns, 1), (1, 0, HomeLayout.Columns, 1)], tiles.Select(t => (t.Row, t.Column, t.Columns, t.Rows)));
+    }
 }

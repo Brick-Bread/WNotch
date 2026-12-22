@@ -179,7 +179,7 @@
         <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
     </Style>
     <Style x:Key="CardValue" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{DynamicResource DisplayFontFamily}" />
+        <Setter Property="FontFamily" Value="{DynamicResource FigureFontFamily}" />
         <Setter Property="FontSize" Value="{DynamicResource CardValueFontSize}" />
         <Setter Property="FontWeight" Value="{DynamicResource CardValueFontWeight}" />
         <Setter Property="Typography.NumeralAlignment" Value="Tabular" />

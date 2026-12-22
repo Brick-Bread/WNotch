@@ -54,4 +54,18 @@
     <sys:Double x:Key="MediaWashOpacity">0.4</sys:Double>
     <sys:Double x:Key="MediaWashWidth">340</sys:Double>
     <sys:Double x:Key="MediaWashHeight">240</sys:Double>
+    <sys:Double x:Key="MediaBarHeight">4</sys:Double>
+
+    <!-- What only some looks use, off by default: a panel behind the media card, artwork set at an angle on a hard
+         shadow, a pattern over the open island, and how Home is laid out (HomeGap between tiles; HomeAsList puts every
+         widget on a line of its own, its name at the left; HomeStatusStrip shows a line of system figures on top). -->
+    <SolidColorBrush x:Key="MediaTileBrush" Color="#00000000" />
+    <SolidColorBrush x:Key="MediaTileBorderBrush" Color="#00000000" />
+    <Thickness x:Key="MediaTilePadding">0</Thickness>
+    <RotateTransform x:Key="MediaArtTransform" Angle="0" />
+    <SolidColorBrush x:Key="MediaArtShadowBrush" Color="#00000000" />
+    <SolidColorBrush x:Key="IslandPatternBrush" Color="#00000000" />
+    <sys:Double x:Key="HomeGap">14</sys:Double>
+    <sys:Boolean x:Key="HomeAsList">False</sys:Boolean>
+    <sys:Boolean x:Key="HomeStatusStrip">False</sys:Boolean>
 </ResourceDictionary>
