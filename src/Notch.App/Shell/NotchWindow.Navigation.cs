@@ -136,6 +136,7 @@ public partial class NotchWindow
             }
         }
 
+        SetPanelMargins(navigation);
         UpdateNavigationTitle();
         InvalidateHomeHeight();
     }
@@ -172,7 +173,7 @@ public partial class NotchWindow
         bool text = dot || names || (page is not null && !raised);
         if (text)
         {
-            tab.Content = tab.ToolTip;
+            tab.Content = TabName(tab);
             tab.ClearValue(FontFamilyProperty);
             tab.ClearValue(FontWeightProperty);
             tab.ClearValue(FontSizeProperty);
@@ -201,7 +202,38 @@ public partial class NotchWindow
     }
 
     private void UpdateNavigationTitle() =>
-        NavTitle.Text = _tab == NotchTab.Palette ? "" : TabStrip.Children.OfType<RadioButton>().FirstOrDefault(t => t.IsChecked == true)?.ToolTip as string ?? "";
+        NavTitle.Text = _tab == NotchTab.Palette ? "" : TabStrip.Children.OfType<RadioButton>().FirstOrDefault(t => t.IsChecked == true) is { } tab ? TabName(tab) : "";
+
+    /// <summary>A tab's name: its tooltip, without what Notch's own tabs put after a comma ("Shelf, 5 items").</summary>
+    private string TabName(RadioButton tab)
+    {
+        string name = tab.ToolTip as string ?? "";
+        int comma = _pageTabPages.ContainsKey(tab) ? -1 : name.IndexOf(',');
+        return comma > 0 ? name[..comma] : name;
+    }
+
+    /// <summary>Each page's margin as the XAML gives it, made for a row of tabs above.</summary>
+    private readonly Dictionary<FrameworkElement, Thickness> _panelMargins = [];
+
+    /// <summary>With no tabs above the page, the gap under them goes: the page starts at the island's own margin.</summary>
+    private void SetPanelMargins(NotchNavigation navigation)
+    {
+        foreach (FrameworkElement panel in new FrameworkElement[] { HomePanel, TerminalPanel, StatsPanel, ShelfPanel, PalettePanel, ClipboardPanel, PluginsPanel, PagePanel })
+        {
+            if (!_panelMargins.TryGetValue(panel, out Thickness margin))
+            {
+                margin = _panelMargins[panel] = panel.Margin;
+            }
+
+            if (navigation != NotchNavigation.Top)
+            {
+                // A panel of tiles with margins of their own sticks out by them at the sides, and so at the top too.
+                margin.Top = Math.Min(0, margin.Left) + (navigation == NotchNavigation.Rail ? 0 : 4);
+            }
+
+            panel.Margin = margin;
+        }
+    }
 
     /// <summary>Goes to the next page the user can see (1) or the one before (-1); it stops at either end.</summary>
     private void StepPage(int step)

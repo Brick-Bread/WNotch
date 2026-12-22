@@ -66,6 +66,17 @@
     <SolidColorBrush x:Key="MediaArtShadowBrush" Color="#00000000" />
     <SolidColorBrush x:Key="IslandPatternBrush" Color="#00000000" />
     <sys:Double x:Key="HomeGap">14</sys:Double>
+    <!-- Settings and Notch's other windows: the corners of their groups, fields and buttons, a group's edge and padding,
+         and the size and weight of a section's title. -->
+    <CornerRadius x:Key="GroupRadius">12</CornerRadius>
+    <CornerRadius x:Key="FieldRadius">8</CornerRadius>
+    <CornerRadius x:Key="ButtonRadius">15</CornerRadius>
+    <Thickness x:Key="GroupBorderThickness">1</Thickness>
+    <Thickness x:Key="GroupPadding">14,6</Thickness>
+    <sys:Double x:Key="SectionTitleFontSize">15</sys:Double>
+    <FontWeight x:Key="SectionTitleFontWeight">SemiBold</FontWeight>
+    <!-- The knob of a switch that is on. -->
+    <SolidColorBrush x:Key="SwitchKnobBrush" Color="#FFFFFF" />
     <!-- The closed pill: its text's size, the corners of the artwork in it, and whether its segments have icons. Its font
          (PillFontFamily) is the text font unless a look sets it. -->
     <sys:Double x:Key="PillFontSize">11.5</sys:Double>
@@ -73,6 +84,8 @@
     <sys:Boolean x:Key="PillGlyphs">True</sys:Boolean>
     <!-- The tabs along the top are names rather than icons, where they fit. -->
     <sys:Boolean x:Key="TabNames">False</sys:Boolean>
+    <!-- Loads, the battery and the timer in the text's colour rather than colours of their own. -->
+    <sys:Boolean x:Key="PlainFigures">False</sys:Boolean>
     <sys:Boolean x:Key="HomeAsList">False</sys:Boolean>
     <sys:Boolean x:Key="HomeStatusStrip">False</sys:Boolean>
 </ResourceDictionary>

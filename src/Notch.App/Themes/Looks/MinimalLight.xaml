@@ -12,4 +12,13 @@
     <SolidColorBrush x:Key="AccentBrush" Color="#111111" />
     <SolidColorBrush x:Key="TerminalBackgroundBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="TerminalForegroundBrush" Color="#111111" />
+
+    <SolidColorBrush x:Key="WindowBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="SidebarBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="SidebarSelectedBrush" Color="#00000000" />
+    <SolidColorBrush x:Key="SidebarSelectedTextBrush" Color="#000000" />
+    <SolidColorBrush x:Key="SwitchOnBrush" Color="#111111" />
+    <SolidColorBrush x:Key="SwitchKnobBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="GroupBorderBrush" Color="#1F000000" />
+    <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
 </ResourceDictionary>

@@ -79,4 +79,14 @@
             </Setter.Value>
         </Setter>
     </Style>
+
+    <!-- Settings and Notch's other windows. -->
+    <CornerRadius x:Key="GroupRadius">8</CornerRadius>
+    <CornerRadius x:Key="FieldRadius">5</CornerRadius>
+    <CornerRadius x:Key="ButtonRadius">6</CornerRadius>
+    <Thickness x:Key="GroupBorderThickness">1</Thickness>
+    <Thickness x:Key="GroupPadding">12,5</Thickness>
+    <sys:Double x:Key="SectionTitleFontSize">15</sys:Double>
+    <FontWeight x:Key="SectionTitleFontWeight">SemiBold</FontWeight>
+    <FontFamily x:Key="HeadingFontFamily">/Assets/Fonts/#Geist Mono, Cascadia Mono, Consolas</FontFamily>
 </ResourceDictionary>

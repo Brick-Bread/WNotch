@@ -121,7 +121,9 @@ public partial class NotchWindow
                 ? here.ToString(seconds ? "HH:mm:ss" : "HH:mm")
                 : here.ToString(seconds ? "T" : "t");
 
-            string date = here.ToString("dddd, d MMMM");
+            // A tile one column wide has no room for the names in full.
+            bool narrow = !Owner._homeAsList && HomeLayout.Span(Widget.TileSize).Columns == 1;
+            string date = here.ToString(narrow ? "ddd, d MMM" : "dddd, d MMMM");
             if (_unknownZone)
             {
                 date = "Time zone not found; showing this computer's";
@@ -172,14 +174,7 @@ public partial class NotchWindow
             {
                 var line = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
                 var value = new TextBlock { Text = "–", FontWeight = FontWeights.SemiBold, Typography = { NumeralAlignment = FontNumeralAlignment.Tabular } };
-
-                // On a coloured tile the figures are in its ink: a metric's own colour would not read on every one.
-                bool ink = ThemeManager.HasTileColors;
-                if (!ink)
-                {
-                    value.Foreground = ThemeManager.Brush(color);
-                }
-
+                value.Foreground = ThemeManager.FigureBrush(color);
                 DockPanel.SetDock(value, Dock.Right);
                 line.Children.Add(value);
                 line.Children.Add(Secondary(name, 12));
@@ -188,7 +183,7 @@ public partial class NotchWindow
                 Sparkline? sparkline = null;
                 if (charts && chart)
                 {
-                    sparkline = new Sparkline { Height = 18, Margin = new Thickness(0, 3, 0, 0), Stroke = ink ? Brushes.Black : ThemeManager.Brush(color) };
+                    sparkline = new Sparkline { Height = 18, Margin = new Thickness(0, 3, 0, 0), Stroke = ThemeManager.FigureBrush(color) };
                     _rows.Children.Add(sparkline);
                 }
 

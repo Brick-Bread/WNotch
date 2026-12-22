@@ -83,14 +83,18 @@ public partial class SettingsWindow : Window
         };
         ShowTheme();
         ThemeManager.Changed += OnThemeChanged;
-        Closed += (_, _) => ThemeManager.Changed -= OnThemeChanged;
+        Closed += (_, _) =>
+        {
+            ThemeManager.Changed -= OnThemeChanged;
+            ThemeManager.EndPreview();
+        };
         _installFlow.EnabledChanged += OnPluginSwitchedElsewhere;
         Closed += (_, _) => _installFlow.EnabledChanged -= OnPluginSwitchedElsewhere;
 
         Position.SelectedIndex = (int)settings.Position;
         Navigation.SelectedValue = settings.Navigation.ToString();
         IslandStyle.SelectedIndex = (int)settings.Style;
-        Look.SelectedValue = settings.Look.ToString();
+        ShowLooks(settings.Look);
         BlurBehindGlass.IsChecked = settings.BlurBehindGlass;
         ListAccents(settings.AccentColor);
         StartWithWindows.IsChecked = StartupRegistration.IsEnabled;
@@ -349,7 +353,21 @@ public partial class SettingsWindow : Window
             await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             await Task.Delay(300);
             UpdateLayout();
+            string name = ((string)section.Content).ToLowerInvariant();
+            SavePicture(Path.Combine(folder, $"settings-{name}.png"));
 
+            // The rest of a page longer than the window, as far as one more picture shows it.
+            if (PageScroller.ScrollableHeight > 0)
+            {
+                PageScroller.ScrollToBottom();
+                await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                UpdateLayout();
+                SavePicture(Path.Combine(folder, $"settings-{name}-more.png"));
+            }
+        }
+
+        void SavePicture(string path)
+        {
             var root = (FrameworkElement)Content;
             var picture = new System.Windows.Media.Imaging.RenderTargetBitmap(
                 (int)(root.ActualWidth * 1.5), (int)(root.ActualHeight * 1.5), 144, 144, PixelFormats.Pbgra32);
@@ -363,7 +381,7 @@ public partial class SettingsWindow : Window
             picture.Render(root);
             var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
             png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(picture));
-            using FileStream file = File.Create(Path.Combine(folder, $"settings-{((string)section.Content).ToLowerInvariant()}.png"));
+            using FileStream file = File.Create(path);
             png.Save(file);
         }
 
@@ -525,7 +543,7 @@ public partial class SettingsWindow : Window
         _settings.ShelfOpensOnDrag = ShelfOpensOnDrag.IsChecked == true;
         _settings.Theme = (NotchTheme)Math.Max(0, Theme.SelectedIndex);
         _settings.PluginTheme = _chosenPluginTheme;
-        _settings.Look = Enum.TryParse(Look.SelectedValue as string, out NotchLook look) ? look : NotchLook.Minimal;
+        _settings.Look = _chosenLook;
         _settings.BlurBehindGlass = BlurBehindGlass.IsChecked == true;
         _settings.Position = (NotchPosition)Math.Max(0, Position.SelectedIndex);
         _settings.Navigation = Enum.TryParse(Navigation.SelectedValue as string, out NotchNavigation navigation) ? navigation : NotchNavigation.Automatic;

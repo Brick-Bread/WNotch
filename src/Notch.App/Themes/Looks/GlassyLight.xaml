@@ -49,4 +49,16 @@
     <sys:Double x:Key="MediaWashOpacity">0.55</sys:Double>
     <sys:Double x:Key="MediaWashWidth">560</sys:Double>
     <sys:Double x:Key="MediaWashHeight">360</sys:Double>
+
+    <!-- Settings and Notch's other windows. -->
+    <CornerRadius x:Key="GroupRadius">18</CornerRadius>
+    <CornerRadius x:Key="FieldRadius">10</CornerRadius>
+    <CornerRadius x:Key="ButtonRadius">15</CornerRadius>
+    <Thickness x:Key="GroupBorderThickness">1</Thickness>
+    <Thickness x:Key="GroupPadding">16,8</Thickness>
+    <sys:Double x:Key="SectionTitleFontSize">20</sys:Double>
+    <FontWeight x:Key="SectionTitleFontWeight">SemiBold</FontWeight>
+
+    <SolidColorBrush x:Key="WindowBrush" Color="#F6F5FA" />
+    <SolidColorBrush x:Key="SidebarBrush" Color="#ECEAF3" />
 </ResourceDictionary>

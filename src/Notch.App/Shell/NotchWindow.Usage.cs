@@ -44,8 +44,10 @@ public partial class NotchWindow
 
         protected override FrameworkElement CreateContent()
         {
-            var stack = new StackPanel();
-            stack.Children.Add(Label("Usage"));
+            var stack = new DockPanel();
+            TextBlock label = Label("Usage");
+            DockPanel.SetDock(label, Dock.Top);
+            stack.Children.Add(label);
             stack.Children.Add(_rows);
             Border card = Card();
             card.Child = stack;

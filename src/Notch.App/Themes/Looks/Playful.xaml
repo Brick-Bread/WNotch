@@ -77,4 +77,13 @@
             </Setter.Value>
         </Setter>
     </Style>
+
+    <!-- Settings and Notch's other windows. -->
+    <CornerRadius x:Key="GroupRadius">20</CornerRadius>
+    <CornerRadius x:Key="FieldRadius">12</CornerRadius>
+    <CornerRadius x:Key="ButtonRadius">15</CornerRadius>
+    <Thickness x:Key="GroupBorderThickness">0</Thickness>
+    <Thickness x:Key="GroupPadding">18,9</Thickness>
+    <sys:Double x:Key="SectionTitleFontSize">22</sys:Double>
+    <FontWeight x:Key="SectionTitleFontWeight">Bold</FontWeight>
 </ResourceDictionary>

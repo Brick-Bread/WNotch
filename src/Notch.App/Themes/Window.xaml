@@ -16,6 +16,7 @@
 
     <!-- A section's heading above its group of rows. -->
     <Style x:Key="Heading" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource HeadingFontFamily}" />
         <Setter Property="FontSize" Value="11" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
@@ -33,8 +34,10 @@
     <!-- A group of rows on one faint panel. -->
     <Style x:Key="Group" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource CardBrush}" />
-        <Setter Property="CornerRadius" Value="12" />
-        <Setter Property="Padding" Value="14,6" />
+        <Setter Property="BorderBrush" Value="{DynamicResource GroupBorderBrush}" />
+        <Setter Property="BorderThickness" Value="{DynamicResource GroupBorderThickness}" />
+        <Setter Property="CornerRadius" Value="{DynamicResource GroupRadius}" />
+        <Setter Property="Padding" Value="{DynamicResource GroupPadding}" />
     </Style>
 
     <!-- A row's label, left of its control. -->
@@ -56,7 +59,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Surface" Background="Transparent" CornerRadius="8" Padding="10,0">
+                    <Border x:Name="Surface" Background="Transparent" CornerRadius="{DynamicResource FieldRadius}" Padding="10,0">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="{TemplateBinding Tag}" FontFamily="{DynamicResource IconFont}" FontSize="14"
                                        Width="16" Margin="0,0,10,0" VerticalAlignment="Center" />
@@ -68,8 +71,8 @@
                             <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Surface" Property="Background" Value="{DynamicResource ControlBrush}" />
-                            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                            <Setter TargetName="Surface" Property="Background" Value="{DynamicResource SidebarSelectedBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource SidebarSelectedTextBrush}" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Surface" Property="Background" Value="{DynamicResource HoverBrush}" />
@@ -145,6 +148,7 @@
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Track" Property="Background" Value="{DynamicResource SwitchOnBrush}" />
                             <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
+                            <Setter TargetName="Knob" Property="Fill" Value="{DynamicResource SwitchKnobBrush}" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="FocusRing" Property="Visibility" Value="Visible" />
@@ -172,9 +176,9 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid>
-                        <Border x:Name="Fill" Background="{TemplateBinding Background}" CornerRadius="15" />
-                        <Border x:Name="Wash" Background="{DynamicResource TextBrush}" Opacity="0" CornerRadius="15" />
-                        <Border x:Name="FocusRing" CornerRadius="15" BorderThickness="1.5"
+                        <Border x:Name="Fill" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource ButtonRadius}" />
+                        <Border x:Name="Wash" Background="{DynamicResource TextBrush}" Opacity="0" CornerRadius="{DynamicResource ButtonRadius}" />
+                        <Border x:Name="FocusRing" CornerRadius="{DynamicResource ButtonRadius}" BorderThickness="1.5"
                                 BorderBrush="{DynamicResource AccentBrush}" Visibility="Hidden" />
                         <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center"
                                           HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
@@ -217,7 +221,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
                     <Border x:Name="Field" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8">
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource FieldRadius}">
                         <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
                                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
                     </Border>
@@ -252,7 +256,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="PasswordBox">
                     <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8">
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource FieldRadius}">
                         <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" />
                     </Border>
                 </ControlTemplate>
@@ -272,7 +276,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="Field" Background="{DynamicResource ControlBrush}" CornerRadius="8">
+                    <Border x:Name="Field" Background="{DynamicResource ControlBrush}" CornerRadius="{DynamicResource FieldRadius}">
                         <TextBlock Text="&#xE70D;" FontFamily="{DynamicResource IconFont}" FontSize="10"
                                    Foreground="{DynamicResource SecondaryTextBrush}"
                                    HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" />
@@ -297,7 +301,7 @@
                     <Grid>
                         <ToggleButton Style="{StaticResource ComboToggle}"
                                       IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" />
-                        <Border x:Name="FocusRing" CornerRadius="8" BorderThickness="1.5" IsHitTestVisible="False"
+                        <Border x:Name="FocusRing" CornerRadius="{DynamicResource FieldRadius}" BorderThickness="1.5" IsHitTestVisible="False"
                                 BorderBrush="{DynamicResource AccentBrush}" Visibility="Hidden" />
                         <ContentPresenter Margin="10,0,30,0" VerticalAlignment="Center" IsHitTestVisible="False"
                                           Content="{TemplateBinding SelectionBoxItem}"
@@ -306,7 +310,7 @@
                         <Popup x:Name="PART_Popup" Placement="Bottom" VerticalOffset="4" AllowsTransparency="True" Focusable="False"
                                IsOpen="{TemplateBinding IsDropDownOpen}" PopupAnimation="Fade">
                             <Border Margin="8,0,8,12" MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
-                                    MaxHeight="{TemplateBinding MaxDropDownHeight}" Padding="4" CornerRadius="10"
+                                    MaxHeight="{TemplateBinding MaxDropDownHeight}" Padding="4" CornerRadius="{DynamicResource FieldRadius}"
                                     Background="{DynamicResource WindowBrush}" BorderThickness="1"
                                     BorderBrush="{DynamicResource ControlBrush}">
                                 <Border.Effect>
@@ -342,7 +346,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="Surface" Property="Background" Value="{DynamicResource SelectedBrush}" />
+                            <Setter TargetName="Surface" Property="Background" Value="{DynamicResource ControlBrush}" />
                         </Trigger>
                         <Trigger Property="IsHighlighted" Value="True">
                             <Setter TargetName="Surface" Property="Background" Value="{DynamicResource HoverBrush}" />

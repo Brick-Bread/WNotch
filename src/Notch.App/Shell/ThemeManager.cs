@@ -62,6 +62,51 @@ internal static class ThemeManager
     /// <summary>Used instead of the saved look for this run (<c>--look=</c>, for development).</summary>
     public static NotchLook? LookOverride { get; set; }
 
+    // What Settings shows while the user is choosing, until it is saved or the window closes.
+    private static NotchLook? _previewLook;
+    private static NotchTheme? _previewTheme;
+
+    /// <summary>Shows a look and theme without choosing them, so they can be seen before Settings is saved.</summary>
+    public static void Preview(NotchLook look, NotchTheme theme)
+    {
+        if (_settings is null || (look == (_previewLook ?? _settings.Look) && theme == (_previewTheme ?? _settings.Theme)))
+        {
+            return;
+        }
+
+        _previewLook = look;
+        _previewTheme = theme;
+        Apply(_settings);
+    }
+
+    /// <summary>Ends <see cref="Preview"/> and goes back to what the settings say.</summary>
+    public static void EndPreview()
+    {
+        if (_previewLook is null && _previewTheme is null)
+        {
+            return;
+        }
+
+        _previewLook = null;
+        _previewTheme = null;
+        if (_settings is not null)
+        {
+            Apply(_settings);
+        }
+    }
+
+    /// <summary>The app's own dictionaries for a look, to draw a sample of it with, whatever look is showing.</summary>
+    public static ResourceDictionary SampleOf(NotchLook look, bool light)
+    {
+        var sample = new ResourceDictionary();
+        foreach (string file in new[] { "Design", light ? "Light" : "Dark", "Looks/" + NotchLooks.DictionaryName(look, light) })
+        {
+            sample.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri($"/Notch;component/Themes/{file}.xaml", UriKind.Relative) });
+        }
+
+        return sample;
+    }
+
     /// <summary>The look showing; none while a plugin theme is.</summary>
     public static NotchLook? Look { get; private set; }
 
@@ -119,10 +164,10 @@ internal static class ThemeManager
 
         bool light = entry is not null
             ? entry.Base == PluginThemeBase.Light
-            : NotchThemes.IsLight(Override ?? settings.Theme, SystemTheme.AppsUseLightTheme);
+            : NotchThemes.IsLight(Override ?? _previewTheme ?? settings.Theme, SystemTheme.AppsUseLightTheme);
 
         // A plugin theme is a whole look of its own, so the chosen look waits until it is gone.
-        NotchLook? look = entry is null ? LookOverride ?? settings.Look : null;
+        NotchLook? look = entry is null ? LookOverride ?? _previewLook ?? settings.Look : null;
         string? lookName = look is { } chosen ? NotchLooks.DictionaryName(chosen, light) : null;
 
         string signature = $"{light}#{lookName}#{source}";
@@ -179,7 +224,11 @@ internal static class ThemeManager
     private static void FillInFromOthers()
     {
         ResourceDictionary resources = Application.Current.Resources;
-        foreach ((string key, string source) in new[] { ("FigureFontFamily", "DisplayFontFamily"), ("MediaArtRadius", "CardRadius"), ("PillFontFamily", "UiFontFamily") })
+        foreach ((string key, string source) in new[]
+        {
+            ("FigureFontFamily", "DisplayFontFamily"), ("MediaArtRadius", "CardRadius"), ("PillFontFamily", "UiFontFamily"), ("HeadingFontFamily", "UiFontFamily"),
+            ("GroupBorderBrush", "CardBorderBrush"), ("SidebarSelectedBrush", "ControlBrush"), ("SidebarSelectedTextBrush", "TextBrush"),
+        })
         {
             resources.Remove(key);
             if (Application.Current.TryFindResource(key) is null)
@@ -208,6 +257,18 @@ internal static class ThemeManager
 
     /// <summary>Whether the look sets Home's and Stats' tiles in solid colours of its own (TileBrush1 and on).</summary>
     public static bool HasTileColors => Look is not null && Application.Current.TryFindResource("TileBrush1") is Brush;
+
+    /// <summary>
+    /// Whether figures (a load, the battery, the timer) are in the text's colour rather than one of their own: on
+    /// coloured tiles, where theirs would not read on every one, and in a look that wants them plain.
+    /// </summary>
+    public static bool HasPlainFigures => HasTileColors || Application.Current.TryFindResource("PlainFigures") is true;
+
+    /// <summary>What to draw a figure and its graph with: <paramref name="color"/>, or the text's colour (<see cref="HasPlainFigures"/>).</summary>
+    public static Brush FigureBrush(GlowColor color) =>
+        HasTileColors ? Brushes.Black
+        : HasPlainFigures && Application.Current.TryFindResource("TextBrush") is Brush text ? text
+        : Brush(color);
 
     /// <summary>What the <paramref name="index"/>th coloured tile puts in its own resources: its colour and the ink for it.</summary>
     public static ResourceDictionary TileResources(int index)
@@ -427,8 +488,8 @@ internal static class ThemeManager
         "CardPadding" => typeof(Thickness),
         _ when name.EndsWith("FontWeight", StringComparison.Ordinal) => typeof(FontWeight),
         _ when name.EndsWith("FontSize", StringComparison.Ordinal) || name.StartsWith("MediaWash", StringComparison.Ordinal) || name is "MediaArtSize" or "MediaBarHeight" or "HomeGap" => typeof(double),
-        "MediaTilePadding" => typeof(Thickness),
-        "HomeAsList" or "HomeStatusStrip" or "TabNames" or "PillGlyphs" => typeof(bool),
+        "MediaTilePadding" or "GroupPadding" or "GroupBorderThickness" => typeof(Thickness),
+        "HomeAsList" or "HomeStatusStrip" or "TabNames" or "PlainFigures" or "PillGlyphs" => typeof(bool),
         "MediaArtTransform" => typeof(Transform),
         _ when name.EndsWith("Brush", StringComparison.Ordinal) => typeof(Brush),
         _ when name.EndsWith("FontFamily", StringComparison.Ordinal) => typeof(FontFamily),

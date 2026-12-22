@@ -237,6 +237,11 @@ public partial class NotchWindow
                 HomeView view = ViewFor(tile.Widget);
                 view.UpdateChrome(_homeEditing);
                 view.ApplyLook(_homeAsList, view.TakesTileColor && ThemeManager.HasTileColors ? ThemeManager.TileResources(colored++) : null);
+                if (tile.Widget.Kind == WidgetKinds.Media)
+                {
+                    StackMedia(tile.Rows > 1);
+                }
+
                 Grid.SetColumn(view.Host, tile.Column * 2);
                 Grid.SetColumnSpan(view.Host, (tile.Columns * 2) - 1);
                 Grid.SetRow(view.Host, tile.Row * 2);
@@ -254,6 +259,19 @@ public partial class NotchWindow
         UpdateStatsTimer();
         InvalidateHomeHeight();
         Refresh();
+    }
+
+    /// <summary>On a tile two rows tall the artwork goes above the song's name, rather than beside it.</summary>
+    private void StackMedia(bool stacked)
+    {
+        MediaArtRow.Height = stacked ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
+        MediaTextRow.Height = stacked ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
+        MediaArtBox.HorizontalAlignment = stacked ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+        Grid.SetRow(MediaText, stacked ? 1 : 0);
+        Grid.SetColumn(MediaText, stacked ? 0 : 1);
+        Grid.SetColumnSpan(MediaText, stacked ? 2 : 1);
+        Grid.SetColumnSpan(MediaArtBox, stacked ? 2 : 1);
+        MediaText.Margin = stacked ? new Thickness(0, 14, 0, 0) : new Thickness(18, 0, 0, 0);
     }
 
     /// <summary>Home is a plain list in the look showing, rather than a grid of tiles.</summary>
@@ -1064,13 +1082,21 @@ public partial class NotchWindow
             if (_content is Border { Child: DockPanel { Children.Count: > 0 } dock })
             {
                 var header = (FrameworkElement)dock.Children[0];
-                if (header is TextBlock or DockPanel)
+                if (header is TextBlock or DockPanel or StackPanel)
                 {
                     DockPanel.SetDock(header, asList ? Dock.Left : Dock.Top);
                     header.Width = asList ? ListNameWidth : double.NaN;
                     header.VerticalAlignment = asList ? VerticalAlignment.Top : VerticalAlignment.Stretch;
                     header.Margin = asList ? new Thickness(0, 5, 14, 0) : default;
-                    if (header is DockPanel row)
+                    if (header is StackPanel labels)
+                    {
+                        labels.Orientation = asList ? Orientation.Vertical : Orientation.Horizontal;
+                        for (int i = 1; i < labels.Children.Count; i++)
+                        {
+                            ((FrameworkElement)labels.Children[i]).Margin = asList ? new Thickness(0, 2, 0, 0) : new Thickness(6, 0, 0, 0);
+                        }
+                    }
+                    else if (header is DockPanel row)
                     {
                         // The name on top and the button under it, rather than side by side.
                         foreach (Button button in row.Children.OfType<Button>())

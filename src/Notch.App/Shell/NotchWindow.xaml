@@ -253,6 +253,11 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
+                            <!-- The second row is for the text, on a tile tall enough to have it under the artwork. -->
+                            <Grid.RowDefinitions>
+                                <RowDefinition x:Name="MediaArtRow" Height="*" />
+                                <RowDefinition x:Name="MediaTextRow" Height="Auto" />
+                            </Grid.RowDefinitions>
 
                             <!-- The artwork again, large and blurred, washing the island in its colour. -->
                             <!-- On a canvas, which lets it spill past the card without being cut off at the card's edge. The blur
@@ -264,7 +269,7 @@
                                         RenderOptions.BitmapScalingMode="Linear" />
                             </Canvas>
 
-                            <Grid Width="{DynamicResource MediaArtSize}" Height="{DynamicResource MediaArtSize}">
+                            <Grid x:Name="MediaArtBox" Width="{DynamicResource MediaArtSize}" Height="{DynamicResource MediaArtSize}">
                                 <Border Background="{DynamicResource MediaArtShadowBrush}" CornerRadius="{DynamicResource MediaArtRadius}"
                                         Margin="5,5,-5,-5" RenderTransform="{DynamicResource MediaArtTransform}" RenderTransformOrigin="0.5,0.5" />
                                 <Border CornerRadius="{DynamicResource MediaArtRadius}" Background="{DynamicResource ControlBrush}"
@@ -276,7 +281,7 @@
                                         RenderTransform="{DynamicResource MediaArtTransform}" RenderTransformOrigin="0.5,0.5" />
                             </Grid>
 
-                            <Grid Grid.Column="1" Margin="18,0,0,0">
+                            <Grid x:Name="MediaText" Grid.Column="1" Margin="18,0,0,0">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
@@ -293,7 +298,7 @@
                                            TextTrimming="CharacterEllipsis" />
 
                                 <!-- The time gone and the time left on either side of the bar. -->
-                                <Grid x:Name="MediaTimeline" Grid.Row="2" VerticalAlignment="Center">
+                                <Grid x:Name="MediaTimeline" Grid.Row="2" VerticalAlignment="Center" Margin="0,6,0,2">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
@@ -399,7 +404,7 @@
                         <Border x:Name="CalendarCard" Style="{DynamicResource Card}">
                             <DockPanel>
                                 <TextBlock x:Name="CalendarDate" DockPanel.Dock="Top" Style="{DynamicResource CardLabel}" />
-                                <TextBlock x:Name="CalendarEmpty" Opacity="0.45" TextWrapping="Wrap" FontSize="12.5"
+                                <TextBlock x:Name="CalendarEmpty" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" FontSize="12.5"
                                            VerticalAlignment="Center" />
                                 <ItemsControl x:Name="CalendarList" Margin="0,8,0,0">
                                     <ItemsControl.ItemTemplate>
@@ -413,7 +418,7 @@
                                                 <!-- One colour per feed, so calendars can be told apart. -->
                                                 <Ellipse Width="6" Height="6" HorizontalAlignment="Left"
                                                          VerticalAlignment="Center" Fill="{Binding Dot}" />
-                                                <TextBlock Grid.Column="1" Text="{Binding When}" FontSize="12" Opacity="0.6" />
+                                                <TextBlock Grid.Column="1" Text="{Binding When}" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" />
                                                 <TextBlock Grid.Column="2" Text="{Binding Title}" FontSize="12"
                                                            TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
                                             </Grid>
@@ -572,7 +577,7 @@
                             <TextBlock DockPanel.Dock="Top" Text="CPU" Style="{DynamicResource CardLabel}" />
                             <TextBlock x:Name="StatsCpu" DockPanel.Dock="Top" Text="&#x2013;" Style="{DynamicResource CardValue}" />
                             <!-- Collapsed on machines that do not report a temperature. -->
-                            <TextBlock x:Name="StatsCpuTemperature" DockPanel.Dock="Top" FontSize="11" Opacity="0.55" Visibility="Collapsed" />
+                            <TextBlock x:Name="StatsCpuTemperature" DockPanel.Dock="Top" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Visibility="Collapsed" />
                             <shell:Sparkline x:Name="StatsCpuChart" Margin="0,6,0,0" />
                         </DockPanel>
                     </Border>
@@ -580,7 +585,7 @@
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Top" Text="Memory" Style="{DynamicResource CardLabel}" />
                             <TextBlock x:Name="StatsMemory" DockPanel.Dock="Top" Text="&#x2013;" Style="{DynamicResource CardValue}" />
-                            <TextBlock x:Name="StatsMemoryDetail" DockPanel.Dock="Top" FontSize="11" Opacity="0.55" />
+                            <TextBlock x:Name="StatsMemoryDetail" DockPanel.Dock="Top" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
                             <shell:Sparkline x:Name="StatsMemoryChart" Margin="0,6,0,0" />
                         </DockPanel>
                     </Border>
@@ -588,7 +593,7 @@
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Top" Text="GPU" Style="{DynamicResource CardLabel}" />
                             <TextBlock x:Name="StatsGpu" DockPanel.Dock="Top" Text="&#x2013;" Style="{DynamicResource CardValue}" />
-                            <TextBlock x:Name="StatsGpuTemperature" DockPanel.Dock="Top" FontSize="11" Opacity="0.55" Visibility="Collapsed" />
+                            <TextBlock x:Name="StatsGpuTemperature" DockPanel.Dock="Top" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Visibility="Collapsed" />
                             <shell:Sparkline x:Name="StatsGpuChart" Margin="0,6,0,0" />
                         </DockPanel>
                     </Border>

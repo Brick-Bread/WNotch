@@ -26,6 +26,7 @@
     <CornerRadius x:Key="PillArtRadius">4</CornerRadius>
     <sys:Boolean x:Key="PillGlyphs">False</sys:Boolean>
     <sys:Boolean x:Key="TabNames">True</sys:Boolean>
+    <sys:Boolean x:Key="PlainFigures">True</sys:Boolean>
     <sys:Boolean x:Key="HomeAsList">True</sys:Boolean>
 
     <Style x:Key="CardLabel" TargetType="TextBlock">
@@ -33,4 +34,13 @@
         <Setter Property="FontSize" Value="{DynamicResource CardLabelFontSize}" />
         <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
     </Style>
+
+    <!-- Settings and Notch's other windows. -->
+    <CornerRadius x:Key="GroupRadius">0</CornerRadius>
+    <CornerRadius x:Key="FieldRadius">4</CornerRadius>
+    <CornerRadius x:Key="ButtonRadius">15</CornerRadius>
+    <Thickness x:Key="GroupBorderThickness">0,1,0,0</Thickness>
+    <Thickness x:Key="GroupPadding">2,8</Thickness>
+    <sys:Double x:Key="SectionTitleFontSize">22</sys:Double>
+    <FontWeight x:Key="SectionTitleFontWeight">Light</FontWeight>
 </ResourceDictionary>

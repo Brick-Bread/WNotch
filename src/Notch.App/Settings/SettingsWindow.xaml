@@ -35,6 +35,38 @@
                 </Setter>
             </Style>
 
+            <!-- One of the styles to pick from: its sample, its name, and an edge in the accent when it is the one. -->
+            <Style x:Key="LookTile" TargetType="RadioButton">
+                <Setter Property="GroupName" Value="Look" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Border x:Name="Edge" BorderThickness="2" BorderBrush="Transparent" CornerRadius="12" Padding="3" Background="Transparent">
+                                <StackPanel>
+                                    <ContentPresenter />
+                                    <TextBlock x:Name="Name" Text="{TemplateBinding Tag}" FontSize="12" FontWeight="Medium" HorizontalAlignment="Center"
+                                               Margin="0,7,0,4" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                </StackPanel>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Name" Property="Foreground" Value="{DynamicResource TextBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource SecondaryTextBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                    <Setter TargetName="Name" Property="Foreground" Value="{DynamicResource TextBrush}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
             <!-- The pill editor's lanes and the chips dragged between them. -->
             <Style x:Key="Lane" TargetType="Border">
                 <Setter Property="Background" Value="{DynamicResource ControlBrush}" />
@@ -143,7 +175,8 @@
                     <Button x:Name="CloseButton" Style="{StaticResource CaptionButton}" Content="&#xE8BB;"
                             WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Close without saving" />
                 </StackPanel>
-                <TextBlock x:Name="SectionTitle" Text="General" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <TextBlock x:Name="SectionTitle" Text="General" FontFamily="{DynamicResource DisplayFontFamily}"
+                           FontSize="{DynamicResource SectionTitleFontSize}" FontWeight="{DynamicResource SectionTitleFontWeight}" VerticalAlignment="Center" />
             </DockPanel>
 
             <!-- Save and Cancel, under every section. -->
@@ -225,26 +258,18 @@
 
                     <!-- Appearance -->
                     <StackPanel Tag="Appearance" Visibility="Collapsed">
-                        <TextBlock Text="LOOK" Style="{StaticResource Heading}" Margin="4,4,0,6" />
+                        <TextBlock Text="STYLE" Style="{StaticResource Heading}" Margin="4,4,0,6" />
                         <Border Style="{StaticResource Group}">
                             <StackPanel>
+                                <!-- The four styles, each drawn in its own colours and type; made in code (SettingsWindow.Looks.cs). -->
+                                <UniformGrid x:Name="LookTiles" Columns="4" Margin="-4,8,-4,6"
+                                             ToolTip="The style of the whole notch, in the dark or light colours chosen below. A plugin theme replaces it while one is chosen." />
                                 <DockPanel Style="{StaticResource Row}">
                                     <TextBlock Text="Theme" Style="{StaticResource RowLabel}" />
                                     <ComboBox x:Name="Theme" DockPanel.Dock="Right" Width="260">
                                         <ComboBoxItem Content="Dark" />
                                         <ComboBoxItem Content="Light" />
                                         <ComboBoxItem Content="Follow Windows" />
-                                    </ComboBox>
-                                </DockPanel>
-                                <DockPanel Style="{StaticResource Row}">
-                                    <TextBlock Text="Style" Style="{StaticResource RowLabel}" />
-                                    <ComboBox x:Name="Look" DockPanel.Dock="Right" Width="260"
-                                              SelectedValuePath="Tag"
-                                              ToolTip="The style of the whole notch, in the dark or light colours of the theme above. A plugin theme replaces it while one is chosen.">
-                                        <ComboBoxItem Tag="Minimal" Content="Ultra minimal" />
-                                        <ComboBoxItem Tag="Glassy" Content="Glassy &amp; vivid" />
-                                        <ComboBoxItem Tag="Playful" Content="Playful &amp; bold" />
-                                        <ComboBoxItem Tag="Techy" Content="Sharp &amp; techy" />
                                     </ComboBox>
                                 </DockPanel>
                                 <CheckBox x:Name="BlurBehindGlass" Content="Blur what is behind the glass (Glassy &amp; vivid)"
@@ -308,35 +333,7 @@
 
                     <!-- Pill -->
                     <StackPanel Tag="Pill" Visibility="Collapsed">
-                        <TextBlock Text="GLOW" Style="{StaticResource Heading}" Margin="4,4,0,6" />
-                        <Border Style="{StaticResource Group}">
-                            <StackPanel>
-                                <CheckBox x:Name="GlowEffects" Content="Glow effects (colour and rhythm follow what is happening)" />
-                                <DockPanel Style="{StaticResource Row}" LastChildFill="True"
-                                           IsEnabled="{Binding IsChecked, ElementName=GlowEffects}">
-                                    <TextBlock Text="Brightness" Style="{StaticResource RowLabel}" />
-                                    <TextBlock x:Name="GlowIntensityText" DockPanel.Dock="Right" Width="44" TextAlignment="Right"
-                                               VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"
-                                               Typography.NumeralAlignment="Tabular" />
-                                    <Slider x:Name="GlowIntensity" TickFrequency="5" IsSnapToTickEnabled="True"
-                                            SmallChange="5" LargeChange="25" VerticalAlignment="Center" Margin="40,0,0,0" />
-                                </DockPanel>
-                            </StackPanel>
-                        </Border>
-
-                        <TextBlock Text="SHOW IN THE PILL" Style="{StaticResource Heading}" />
-                        <Border Style="{StaticResource Group}">
-                            <StackPanel>
-                                <CheckBox x:Name="ShowMedia" Content="Media that is playing" />
-                                <CheckBox x:Name="ShowVolume" Content="Volume and audio output changes" />
-                                <CheckBox x:Name="ShowBrightness" Content="Brightness changes" />
-                                <CheckBox x:Name="ShowPower" Content="Charging and low battery" />
-                                <CheckBox x:Name="ShowBluetooth" Content="Bluetooth devices connecting" />
-                                <CheckBox x:Name="ShowCapsLock" Content="Caps Lock switching on or off" />
-                            </StackPanel>
-                        </Border>
-
-                        <TextBlock Text="LAYOUT" Style="{StaticResource Heading}" />
+                        <TextBlock Text="LAYOUT" Style="{StaticResource Heading}" Margin="4,4,0,6" />
                         <Border Style="{StaticResource Group}">
                             <StackPanel>
                                 <!-- The pill as it would be, scaled down when it is wider than the window. -->
@@ -415,6 +412,34 @@
                                                  ToolTip="A city name, such as London. Leave empty to use the city of the first Weather widget on Home." />
                                     </DockPanel>
                                 </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="GLOW" Style="{StaticResource Heading}" />
+                        <Border Style="{StaticResource Group}">
+                            <StackPanel>
+                                <CheckBox x:Name="GlowEffects" Content="Glow effects (colour and rhythm follow what is happening)" />
+                                <DockPanel Style="{StaticResource Row}" LastChildFill="True"
+                                           IsEnabled="{Binding IsChecked, ElementName=GlowEffects}">
+                                    <TextBlock Text="Brightness" Style="{StaticResource RowLabel}" />
+                                    <TextBlock x:Name="GlowIntensityText" DockPanel.Dock="Right" Width="44" TextAlignment="Right"
+                                               VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}"
+                                               Typography.NumeralAlignment="Tabular" />
+                                    <Slider x:Name="GlowIntensity" TickFrequency="5" IsSnapToTickEnabled="True"
+                                            SmallChange="5" LargeChange="25" VerticalAlignment="Center" Margin="40,0,0,0" />
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="SHOW IN THE PILL" Style="{StaticResource Heading}" />
+                        <Border Style="{StaticResource Group}">
+                            <StackPanel>
+                                <CheckBox x:Name="ShowMedia" Content="Media that is playing" />
+                                <CheckBox x:Name="ShowVolume" Content="Volume and audio output changes" />
+                                <CheckBox x:Name="ShowBrightness" Content="Brightness changes" />
+                                <CheckBox x:Name="ShowPower" Content="Charging and low battery" />
+                                <CheckBox x:Name="ShowBluetooth" Content="Bluetooth devices connecting" />
+                                <CheckBox x:Name="ShowCapsLock" Content="Caps Lock switching on or off" />
                             </StackPanel>
                         </Border>
                     </StackPanel>

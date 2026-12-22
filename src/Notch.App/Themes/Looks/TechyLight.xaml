@@ -36,4 +36,11 @@
             </GeometryDrawing>
         </DrawingBrush.Drawing>
     </DrawingBrush>
+
+    <SolidColorBrush x:Key="WindowBrush" Color="#FBFBFC" />
+    <SolidColorBrush x:Key="SidebarBrush" Color="#F4F5F6" />
+    <SolidColorBrush x:Key="SidebarSelectedBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="SidebarSelectedTextBrush" Color="#0077A8" />
+    <SolidColorBrush x:Key="SwitchOnBrush" Color="#0077A8" />
+    <SolidColorBrush x:Key="SwitchKnobBrush" Color="#FFFFFF" />
 </ResourceDictionary>
