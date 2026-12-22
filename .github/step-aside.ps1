@@ -27,6 +27,8 @@ function Picture($name) {
 }
 function Move-To($x, $y) { [void][Mouse]::SetCursorPos($x, $y) }
 function Lines { $s = [IO.File]::Open($log, 'Open', 'Read', 'ReadWrite'); $r = New-Object IO.StreamReader $s; $t = $r.ReadToEnd(); $r.Dispose(); @($t -split "`r?`n") }
+# The first start on a fresh machine can take a while; it is up once it writes its log.
+function Wait-ForNotch { for ($i = 0; $i -lt 90 -and -not (Test-Path $log); $i++) { Start-Sleep 1 }; Start-Sleep 5 }
 function Last($pattern) { @(Lines | Where-Object { $_ -match $pattern })[-1] }
 function Clicks { if (Test-Path $clicks) { @(Get-Content $clicks).Count } else { 0 } }
 function Check($what, $ok) { Write-Host ("{0}  {1}" -f $(if ($ok) { 'ok  ' } else { 'FAIL' }), $what); if (-not $ok) { $script:failed += $what } }
@@ -35,7 +37,7 @@ function Check($what, $ok) { Write-Host ("{0}  {1}" -f $(if ($ok) { 'ok  ' } els
 Move-To $mid 500
 $exe = (Get-ChildItem src/Notch.App/bin/Release -Recurse -Filter Notch.exe | Select-Object -First 1).FullName
 $notch = Start-Process $exe -ArgumentList '--trace-hover' -PassThru
-Start-Sleep 6
+Wait-ForNotch
 Picture '1-desktop'
 Check 'over the desktop it keeps its place' (-not (Last 'aside='))
 
@@ -143,9 +145,10 @@ foreach ($pair in @{ Look = 'Glassy'; BlurBehindGlass = $true }.GetEnumerator())
 Get-Content $settings | Set-Content (Join-Path $Out 'glass-settings.txt')
 # What the runner was told about transparency decides whether Windows blurs at all.
 Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' EnableTransparency 1 -Type DWord
+Remove-Item $log -ErrorAction SilentlyContinue
 Move-To 40 ($screen.Height - 120)
 $notch = Start-Process $exe -ArgumentList '--trace-hover' -PassThru
-Start-Sleep 5
+Wait-ForNotch
 # The first starts below the closed notch, so it keeps its place; the second reaches under it.
 foreach ($case in @(@('8-glass-pill', 34), @('9-glass-slim', 0))) {
   $env:STRIPES_TOP = $case[1]
