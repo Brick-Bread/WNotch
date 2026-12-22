@@ -211,6 +211,8 @@
                                 <CheckBox x:Name="ExpandOnHover" Content="Open the notch when the pointer hovers over it" />
                                 <CheckBox x:Name="ShelfOpensOnDrag" Content="Open the Shelf when files are dragged onto the pill"
                                           ToolTip="When off, files dropped on the pill still go on the shelf; the notch just stays closed." />
+                                <CheckBox x:Name="StepAsideForWindows" Content="Shrink to a slim bar over a window's tabs or title bar"
+                                          ToolTip="For a notch at the top of the screen. Clicks go through the bar to the window. Rest the pointer on it at the edge to open the notch. An agent that needs you, a finished timer, a near deadline, the volume and the brightness still come up for a few seconds." />
                                 <CheckBox x:Name="HideInFullscreen" Content="Hide while a game or other fullscreen app is showing" />
                             </StackPanel>
                         </Border>

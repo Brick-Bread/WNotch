@@ -282,6 +282,11 @@ public partial class App : Application
             }
         }
 
+        if (demo && Option(e, "--screenshots=") is not null)
+        {
+            window.KeepInPlace();
+        }
+
         window.Show();
 
         // --dev-reload (or NOTCH_DEV_RELOAD) watches the app's own XAML and restyles the notch the moment

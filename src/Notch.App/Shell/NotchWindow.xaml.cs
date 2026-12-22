@@ -172,6 +172,7 @@ public partial class NotchWindow : Window
         InitializePalette();
         InitializeDeadlines(deadlines);
         InitializePillMotion();
+        InitializeStepAside();
         _settings.PillSegments = PillInfo.Normalize(_settings.PillSegments);
         _settings.PillCentre = PillCentre.Normalize(_settings.PillCentre);
         _settings.Pages = NotchPages.Normalize(_settings.Pages);
@@ -249,7 +250,7 @@ public partial class NotchWindow : Window
     {
         IReadOnlyList<Activity> activities = PillActivities();
         NotchMode closed = NotchModeResolver.Resolve(false, activities);
-        double width = RestingShapeFor(closed is NotchMode.Peek ? NotchMode.Compact : closed).Width;
+        double width = _aside && _infoWidth > 0 ? _infoWidth : RestingShapeFor(closed is NotchMode.Peek ? NotchMode.Compact : closed).Width;
         _openWidth = Math.Clamp(Math.Round(width), MinOpenWidth + NavigationWidth, MaxOpenWidth);
     }
 
@@ -298,7 +299,7 @@ public partial class NotchWindow : Window
 
     private Shape RestingShapeFor(NotchMode mode) => mode switch
     {
-        NotchMode.Compact when _infoWidth > 0 => new Shape(_infoWidth, CompactHeight, CompactHeight / 2),
+        NotchMode.Compact when _infoWidth > 0 && !_aside => new Shape(_infoWidth, CompactHeight, CompactHeight / 2),
         NotchMode.Compact => new Shape(CentreWidth(NotchMode.Compact, _pillActivity), CompactHeight, CompactHeight / 2),
 
         // With the info strip the resting notch is the strip itself, as tall as a live activity.
@@ -314,13 +315,21 @@ public partial class NotchWindow : Window
 
         // Home is as tall as the widgets on it.
         NotchMode.Expanded => new Shape(OpenWidth, HomeHeight(), ExpandedRadius),
-        _ => new Shape(180, IdleHeight, IdleHeight / 2),
+        _ => new Shape(_aside ? AsideWidth : 180, IdleHeight, IdleHeight / 2),
     };
+
+    /// <summary>
+    /// The room between a floating island and its edge. The slim bar over a window sits on the edge, clear of the tabs;
+    /// it moves off it as it grows.
+    /// </summary>
+    private double EdgeGap => _placement.AtBottom
+        ? _placement.EdgeGap
+        : _placement.EdgeGap * Math.Clamp((Math.Max(IdleHeight, _animator.Height) - AsideHeight) / (10 - AsideHeight), 0, 1);
 
     // At the top of the screen the resting notch is a slim bar and a live activity a low pill, so they cover as
     // little as they can of what is there, such as a browser's tabs. In the taskbar they keep the height the
     // taskbar is laid out for (IslandPlacement.PillHeight).
-    private double IdleHeight => _placement.AtBottom ? IslandPlacement.PillHeight : 10;
+    private double IdleHeight => _placement.AtBottom ? IslandPlacement.PillHeight : _aside ? AsideHeight : 10;
 
     private double CompactHeight => _placement.AtBottom ? IslandPlacement.PillHeight : 28;
 
@@ -372,6 +381,8 @@ public partial class NotchWindow : Window
         _pointerWatch.Stop();
         _housekeepingTimer.Stop();
         _fullscreenRecheck.Stop();
+        _edgeWatch.Stop();
+        _popUpEnd.Stop();
         _capsLockTimer.Stop();
         if (_hotkeyRegistered)
         {
@@ -599,7 +610,7 @@ public partial class NotchWindow : Window
 
         double gap = _placement.EdgeGap;
         double inset = bottom ? IslandPlacement.SideInset : 0;
-        Island.Margin = bottom ? new Thickness(inset, 0, 0, gap) : new Thickness(0, gap, 0, 0);
+        Island.Margin = bottom ? new Thickness(inset, 0, 0, gap) : new Thickness(0, EdgeGap, 0, 0);
         EdgeBridge.Margin = new Thickness(inset, 0, 0, 0);
         EdgeBridge.Height = gap;
         EdgeBridge.Visibility = gap > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -646,6 +657,11 @@ public partial class NotchWindow : Window
             // Nor in the middle of a drag out of it, which may well end on a fullscreen app.
             bool fullscreen = _settings.HideInFullscreen && !KeyboardInUse && !_dragOutActive && FullscreenDetector.IsFullscreenAppOn(_display, _hwnd);
             SetHiddenForFullscreen(fullscreen);
+        }
+
+        if (!_hiddenForFullscreen)
+        {
+            CheckWindowsUnder();
         }
 
         if (!_hiddenForFullscreen && SomethingAbove())
@@ -872,7 +888,8 @@ public partial class NotchWindow : Window
                 SetLargeWindow(true);
             }
 
-            ScheduleExpanded(true, OpenDelay);
+            // What came up over a window goes away by itself, so passing over it to a tab must not open it.
+            ScheduleExpanded(true, _aside && !_expanded ? EdgeDwell.Rest : OpenDelay);
         }
     }
 
@@ -1077,6 +1094,7 @@ public partial class NotchWindow : Window
         }
 
         _pillActivity = activities.Count > 0 ? activities[0] : null;
+        ApplyStepAside(mode);
 
         // Before the shape: a row of glance items is as wide as what it holds.
         if (activities.Count > 0)
@@ -1122,8 +1140,14 @@ public partial class NotchWindow : Window
         bool glowing = mode is NotchMode.Compact or NotchMode.Peek && _settings.GlowEffects;
         Activity? lit = glowing && activities.Count > 0 && activities[0].Tier != ActivityTier.Glance ? activities[0] : null;
 
+        // The slim bar over a window keeps the glow of what still needs the user.
+        if (_aside && mode == NotchMode.Idle && _settings.GlowEffects)
+        {
+            lit = _stepAside.Waiting;
+        }
+
         // A plugin may also light the plain pill, which no activity does.
-        _pluginGlowAllowed = mode is not NotchMode.Expanded && _settings.GlowEffects;
+        _pluginGlowAllowed = !_aside && mode is not NotchMode.Expanded && _settings.GlowEffects;
         _glow.Allow(_pluginGlowAllowed ? _pluginGlow : null);
         // Music with album art glows in the art's colours: its overall accent, drifting into the accent of its right half.
         bool artGlow = lit?.Id == MediaActivityPublisher.ActivityId && lit.Image is not null && _artAccent is not null;
@@ -1367,7 +1391,7 @@ public partial class NotchWindow : Window
         PixelRect window = _windowBounds;
         int width = (int)Math.Round(Island.Width * scale);
         int height = (int)Math.Round(Island.Height * scale);
-        int gap = (int)Math.Round(_placement.EdgeGap * scale);
+        int gap = (int)Math.Round(EdgeGap * scale);
         int left = _placement.AtBottom
             ? (int)Math.Round(IslandPlacement.SideInset * scale)
             : (window.Width - width) / 2;
@@ -1388,6 +1412,10 @@ public partial class NotchWindow : Window
 
         Island.Width = width;
         Island.Height = height;
+        if (_placement is { Floating: true, AtBottom: false } && Math.Abs(Island.Margin.Top - EdgeGap) > 0.01)
+        {
+            Island.Margin = new Thickness(0, EdgeGap, 0, 0);
+        }
 
         EdgeBridge.Width = width;
 
@@ -1435,7 +1463,8 @@ public partial class NotchWindow : Window
         SyncBackdrop();
 
         // The shoulders are moved, not laid out again: a transform does not ask the window for a layout pass.
-        Visibility shoulders = floating || bottom ? Visibility.Collapsed : Visibility.Visible;
+        // The slim bar over a window is thinner than they are.
+        Visibility shoulders = floating || bottom || height < 9.5 ? Visibility.Collapsed : Visibility.Visible;
         ShoulderLeft.Visibility = ShoulderRight.Visibility = shoulders;
         ShoulderLeftShift.X = -(width + 10) / 2;
         ShoulderRightShift.X = (width + 10) / 2;
@@ -1467,11 +1496,11 @@ public partial class NotchWindow : Window
             ? new CornerRadius(padOuter, padOuter, padAway, padAway)
             : new CornerRadius(padAway, padAway, padOuter, padOuter);
 
-        double edge = _placement.EdgeGap - (floating ? spread : 0);
+        double edge = EdgeGap - (floating ? spread : 0);
         double side = bottom ? IslandPlacement.SideInset - spread : 0;
         GlowLayer.Margin = GlowCore.Margin = bottom ? new Thickness(side, 0, 0, edge) : new Thickness(0, edge, 0, 0);
 
-        double padEdge = _placement.EdgeGap - (floating ? pad : 0);
+        double padEdge = EdgeGap - (floating ? pad : 0);
         double padSide = bottom ? IslandPlacement.SideInset - pad : 0;
         GlowSpectrum.Margin = bottom ? new Thickness(padSide, 0, 0, padEdge) : new Thickness(0, padEdge, 0, 0);
     }

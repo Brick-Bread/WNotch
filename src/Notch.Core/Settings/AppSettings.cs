@@ -43,6 +43,12 @@ public sealed class AppSettings
 
     public bool HideInFullscreen { get; set; } = true;
 
+    /// <summary>
+    /// At the top of the screen, be a slim bar that lets clicks through while a window (its tabs, its title bar) is
+    /// under the closed notch.
+    /// </summary>
+    public bool StepAsideForWindows { get; set; } = true;
+
     /// <summary>Dark or light colours, or whichever Windows is set to for apps.</summary>
     [JsonConverter(typeof(JsonStringEnumConverter<NotchTheme>))]
     public NotchTheme Theme { get; set; } = NotchTheme.Dark;

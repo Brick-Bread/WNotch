@@ -28,7 +28,7 @@ public partial class NotchWindow
     private Activity? _pillActivity;
 
     /// <summary>What there is to show, in the order the user lets it take the middle of the pill.</summary>
-    private IReadOnlyList<Activity> PillActivities() => Notch.Core.Shell.PillCentre.Arrange(_activities.Snapshot(), _settings.PillCentre);
+    private IReadOnlyList<Activity> PillActivities() => _stepAside.Arrange(Notch.Core.Shell.PillCentre.Arrange(_activities.Snapshot(), _settings.PillCentre), _aside, DateTime.UtcNow);
 
     private static bool IsMedia(Activity activity) => activity.Id == MediaActivityPublisher.ActivityId;
 

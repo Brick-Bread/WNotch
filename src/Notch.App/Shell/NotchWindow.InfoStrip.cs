@@ -71,7 +71,7 @@ public partial class NotchWindow
         InfoStripOn && _settings.PillSegments.Any(s => s.Kind == kind && s.Enabled);
 
     /// <summary>True when the resting notch, with no activity, is the strip rather than the slim bar.</summary>
-    private bool IdleShowsStrip => InfoStripOn && _infoWidth > 0 && !_expanded;
+    private bool IdleShowsStrip => InfoStripOn && !_aside && _infoWidth > 0 && !_expanded;
 
     private double InfoMaxWidth
     {
@@ -89,12 +89,13 @@ public partial class NotchWindow
     /// <param name="centre">The width the activity takes, or 0 when the pill has none.</param>
     private void ArrangeInfoStrip(NotchMode mode, Activity? top, double centre)
     {
-        StackPillLeft(InfoStripOn && Separators == PillSeparators.StackedLeft && mode is NotchMode.Compact or NotchMode.Idle, centre);
+        StackPillLeft(InfoStripOn && !_aside && Separators == PillSeparators.StackedLeft && mode is NotchMode.Compact or NotchMode.Idle, centre);
 
         // A HUD is brief and must read at once; the open notch has room for everything anyway.
-        if (!InfoStripOn || mode is NotchMode.Peek or NotchMode.Expanded)
+        // Over a window what comes up is as narrow as it can be.
+        if (!InfoStripOn || _aside || mode is NotchMode.Peek or NotchMode.Expanded)
         {
-            ClearInfoStrip(keepWidth: mode is NotchMode.Expanded && InfoStripOn);
+            ClearInfoStrip(keepWidth: (_aside || mode is NotchMode.Expanded) && InfoStripOn);
             return;
         }
 
@@ -332,7 +333,7 @@ public partial class NotchWindow
     /// <summary>Once a second: moves the segments on and, when one appeared, went or changed size, lays the pill out again.</summary>
     private void TickInfoStrip()
     {
-        if (!InfoStripOn || _hiddenForFullscreen || _expanded)
+        if (!InfoStripOn || _aside || _hiddenForFullscreen || _expanded)
         {
             return;
         }

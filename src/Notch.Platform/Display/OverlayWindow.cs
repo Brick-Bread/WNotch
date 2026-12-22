@@ -21,6 +21,17 @@ public static class OverlayWindow
         NativeMethods.SetWindowLongPtr(hwnd, NativeMethods.GWL_EXSTYLE, (nint)style);
     }
 
+    /// <summary>Has the mouse act on what is under the window, as if it were not there.</summary>
+    public static void SetClickThrough(nint hwnd, bool through)
+    {
+        long style = NativeMethods.GetWindowLongPtr(hwnd, NativeMethods.GWL_EXSTYLE);
+        long wanted = through ? style | NativeMethods.WS_EX_TRANSPARENT : style & ~NativeMethods.WS_EX_TRANSPARENT;
+        if (wanted != style)
+        {
+            NativeMethods.SetWindowLongPtr(hwnd, NativeMethods.GWL_EXSTYLE, (nint)wanted);
+        }
+    }
+
     public static PixelRect GetBounds(nint hwnd) =>
         NativeMethods.GetWindowRect(hwnd, out RECT rect) ? PixelRect.From(rect) : default;
 
@@ -48,6 +59,14 @@ public static class OverlayWindow
         (NativeMethods.GetAsyncKeyState(0x01) & 0x8000) != 0
         || (NativeMethods.GetAsyncKeyState(0x02) & 0x8000) != 0
         || (NativeMethods.GetAsyncKeyState(0x04) & 0x8000) != 0;
+
+    /// <summary>As <see cref="IsAnyMouseButtonDown"/>, but also true for a click that came and went since this was last asked.</summary>
+    public static bool IsOrWasMouseButtonDown()
+    {
+        // Every button is asked, as asking is what clears what each remembers.
+        int state = (ushort)NativeMethods.GetAsyncKeyState(0x01) | (ushort)NativeMethods.GetAsyncKeyState(0x02) | (ushort)NativeMethods.GetAsyncKeyState(0x04);
+        return (state & 0x8001) != 0;
+    }
 
     /// <summary>Other topmost windows can end up above the notch; this puts it back on top.</summary>
     public static void BringToTop(nint hwnd) =>

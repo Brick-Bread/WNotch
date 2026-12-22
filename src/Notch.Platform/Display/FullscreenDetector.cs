@@ -30,6 +30,29 @@ public static unsafe class FullscreenDetector
         return FullscreenRule.IsCovered(WindowsOn(display, ownWindow, shell));
     }
 
+    /// <summary>See <see cref="WindowsUnder.Any"/>.</summary>
+    internal static bool AnyOrdinaryWindowIn(PixelRect area, nint ownWindow)
+    {
+        nint shell = NativeMethods.GetShellWindow();
+        int seen = 0;
+        for (nint hwnd = NativeMethods.GetTopWindow(0); hwnd != 0 && seen < MaxWindows; hwnd = NativeMethods.GetWindow(hwnd, NativeMethods.GW_HWNDNEXT), seen++)
+        {
+            if (hwnd != ownWindow
+                && hwnd != shell
+                && IsApplicationWindow(hwnd, out long exStyle)
+                && (exStyle & NativeMethods.WS_EX_TOPMOST) == 0
+                && NativeMethods.GetWindowRect(hwnd, out RECT rect)
+                && PixelRect.From(rect) is { Width: > 1, Height: > 1 } bounds
+                && bounds.Intersects(area)
+                && !IsShellClass(hwnd))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>The application windows that overlap the display, uppermost first.</summary>
     private static IEnumerable<StackedWindow> WindowsOn(DisplayInfo display, nint ownWindow, nint shell)
     {

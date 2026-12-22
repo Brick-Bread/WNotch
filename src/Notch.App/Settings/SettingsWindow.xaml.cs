@@ -102,6 +102,7 @@ public partial class SettingsWindow : Window
         ShelfOpensOnDrag.IsChecked = settings.ShelfOpensOnDrag;
         OpenHotkey.Text = settings.OpenHotkey;
         PaletteHotkey.Text = settings.PaletteHotkey;
+        StepAsideForWindows.IsChecked = settings.StepAsideForWindows;
         HideInFullscreen.IsChecked = settings.HideInFullscreen;
         NotifyOfUpdates.IsChecked = settings.NotifyOfUpdates;
         GlowEffects.IsChecked = settings.GlowEffects;
@@ -550,6 +551,7 @@ public partial class SettingsWindow : Window
         _settings.Style = (NotchStyle)Math.Max(0, IslandStyle.SelectedIndex);
         _settings.AccentColor = AccentSwatches.Children.OfType<RadioButton>()
             .FirstOrDefault(swatch => swatch.IsChecked == true)?.Tag as string ?? _settings.AccentColor;
+        _settings.StepAsideForWindows = StepAsideForWindows.IsChecked == true;
         _settings.HideInFullscreen = HideInFullscreen.IsChecked == true;
         _settings.NotifyOfUpdates = NotifyOfUpdates.IsChecked == true;
         _settings.GlowEffects = GlowEffects.IsChecked == true;

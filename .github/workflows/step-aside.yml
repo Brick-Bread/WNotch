@@ -1,0 +1,36 @@
+name: step-aside
+
+# Runs the notch on a real desktop with a real window under it and a real pointer; see .github/step-aside.ps1.
+on:
+  pull_request:
+    paths:
+      - src/**
+      - .github/step-aside.ps1
+      - .github/workflows/step-aside.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: step-aside-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  step-aside:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build src/Notch.App -c Release -p:ContinuousIntegrationBuild=true
+      - name: Use it over a window
+        shell: powershell
+        run: ./.github/step-aside.ps1 -Out step-aside
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: step-aside
+          path: step-aside
+          retention-days: 7
