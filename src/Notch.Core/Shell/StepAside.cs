@@ -103,13 +103,16 @@ public sealed class EdgeDwell
     public static readonly TimeSpan Rest = TimeSpan.FromMilliseconds(350);
 
     private bool _armed;
+
+    /// <summary>A button was already down elsewhere: whatever comes with it is being dragged. A press on the bar itself is a click on the tab under it.</summary>
+    private bool _held;
     private bool _dragging;
     private DateTime? _since;
 
     /// <summary>Starts afresh; the pointer has to come from elsewhere before resting counts.</summary>
     public void Reset()
     {
-        _armed = _dragging = false;
+        _armed = _held = _dragging = false;
         _since = null;
     }
 
@@ -119,6 +122,7 @@ public sealed class EdgeDwell
         {
             Reset();
             _armed = true;
+            _held = buttonDown;
             return EdgeAnswer.None;
         }
 
@@ -129,7 +133,7 @@ public sealed class EdgeDwell
 
         if (buttonDown)
         {
-            if (_since is null)
+            if (_held)
             {
                 _dragging = true;
                 return EdgeAnswer.TakeDrag;

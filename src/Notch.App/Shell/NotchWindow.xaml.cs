@@ -873,6 +873,13 @@ public partial class NotchWindow : Window
     private void OnPointerEntered()
     {
         HoverTrace.Write("enter");
+
+        // Over a window the slim bar opens by resting on it (WatchEdge); it only hears the pointer while files may be dragged to it.
+        if (_clickThrough)
+        {
+            return;
+        }
+
         if (!_lifted)
         {
             _lifted = true;

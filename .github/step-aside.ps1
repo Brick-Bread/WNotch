@@ -34,7 +34,7 @@ function Check($what, $ok) { Write-Host ("{0}  {1}" -f $(if ($ok) { 'ok  ' } els
 (New-Object -ComObject Shell.Application).MinimizeAll()
 Move-To $mid 500
 $exe = (Get-ChildItem src/Notch.App/bin/Release -Recurse -Filter Notch.exe | Select-Object -First 1).FullName
-$notch = Start-Process $exe -ArgumentList '--demo', '--trace-hover' -PassThru
+$notch = Start-Process $exe -ArgumentList '--trace-hover' -PassThru
 Start-Sleep 6
 Picture '1-desktop'
 Check 'over the desktop it keeps its place' (-not (Last 'aside='))
@@ -75,14 +75,19 @@ Check 'passing over the bar does not open the notch' (-not (Last 'expanded='))
 
 Move-To $mid 1; Start-Sleep -Milliseconds 1500
 Picture '3-rested'
-Check 'resting on the bar opens the notch' ((Last 'expanded=') -match 'True')
+Check 'resting on the bar opens the notch' (((Last 'expanded=') -match 'True') -and (Last 'rested on the bar'))
 Move-To $mid 100; Start-Sleep -Milliseconds 900
 Check 'it stays open while the pointer is on it' ((Last 'expanded=') -match 'True')
 Move-To 40 ($screen.Height - 120); Start-Sleep 2
 Check 'and closes when the pointer leaves' ((Last 'expanded=') -match 'False')
 
-# The demo has an agent ask something every half minute: a few seconds over the window, then its glow.
-for ($i = 0; $i -lt 18; $i++) { Picture ("4-over-time-{0:00}" -f $i); Start-Sleep 2 }
+# A near deadline comes up for a few seconds, and then leaves its glow on the bar.
+$ctl = (Get-ChildItem src -Recurse -Filter notchctl.exe | Where-Object FullName -match 'bin.Release' | Select-Object -First 1).FullName
+& $ctl deadline 'Report' --due 'in 20m'
+for ($i = 0; $i -lt 8; $i++) { Start-Sleep 2; Picture "4-deadline-$i" }
+$before = Clicks
+Move-To $mid 8; Start-Sleep -Milliseconds 200; [Mouse]::Click(); Start-Sleep -Milliseconds 500; Move-To 40 ($screen.Height - 120)
+Check 'clicks go through the glow too' ((Clicks) -eq $before + 1)
 
 Stop-Process -Id $under.Id -Force
 Start-Sleep 3
@@ -92,12 +97,19 @@ Picture '5-back'
 
 $firefox = "$env:ProgramFiles\Mozilla Firefox\firefox.exe"
 if (Test-Path $firefox) {
-  Start-Process $firefox -ArgumentList '-new-instance', '-profile', (New-Item -ItemType Directory -Force "$env:TEMP\ffp").FullName, 'about:license', 'about:support', 'about:about', 'about:mozilla'
+  $profile_ = (New-Item -ItemType Directory -Force "$env:TEMP\ffp").FullName
+  'browser.aboutwelcome.enabled', 'browser.preonboarding.enabled' | ForEach-Object { "user_pref(`"$_`", false);" } | Set-Content "$profile_\user.js"
+  'termsofuse.bypassNotification', 'datareporting.policy.dataSubmissionPolicyBypassNotification' | ForEach-Object { "user_pref(`"$_`", true);" } | Add-Content "$profile_\user.js"
+  Start-Process $firefox -ArgumentList '-new-instance', '-profile', $profile_, 'about:license', 'about:support', 'about:about', 'about:mozilla'
   Start-Sleep 12
   (New-Object -ComObject WScript.Shell).SendKeys('% x')
   Start-Sleep 4
   Picture '6-firefox'
   Check 'it steps aside for Firefox' ((Last 'aside=') -match 'True')
+
+  # The tab in the middle, right by the bar.
+  Move-To $mid 10; Start-Sleep -Milliseconds 100; [Mouse]::Click(); Start-Sleep 2
+  Picture '7-firefox-tab-clicked'
   Get-Process firefox -ErrorAction SilentlyContinue | Stop-Process -Force
 }
 

@@ -112,6 +112,17 @@ public class StepAsideTests
     }
 
     [Fact]
+    public void A_click_as_the_pointer_arrives_is_no_drag()
+    {
+        var dwell = new EdgeDwell();
+        dwell.Step(false, false, Start);
+
+        Assert.Equal(EdgeAnswer.None, dwell.Step(true, true, Start));
+        Assert.Equal(EdgeAnswer.None, dwell.Step(true, false, Start + TimeSpan.FromSeconds(1)));
+        Assert.Equal(EdgeAnswer.None, dwell.Step(true, false, Start + TimeSpan.FromSeconds(3)));
+    }
+
+    [Fact]
     public void A_pointer_already_there_has_to_leave_first() =>
         Assert.Equal(EdgeAnswer.None, StepTwice(new EdgeDwell()));
 

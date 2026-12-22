@@ -122,7 +122,9 @@ public partial class NotchWindow
         bool onBar = cursor.X >= middle - half && cursor.X < middle + half
             && cursor.Y >= display.Bounds.Top && cursor.Y < display.Bounds.Top + Math.Ceiling(AsideHeight * display.Scale);
 
-        EdgeAnswer answer = _edgeDwell.Step(onBar, OverlayWindow.IsOrWasMouseButtonDown(), DateTime.UtcNow);
+        // On the bar a click too quick to be seen as a held button counts; off it only a button that is still down does.
+        bool clicked = OverlayWindow.IsOrWasMouseButtonDown();
+        EdgeAnswer answer = _edgeDwell.Step(onBar, onBar ? clicked : OverlayWindow.IsAnyMouseButtonDown(), DateTime.UtcNow);
         LetClicksThrough(answer == EdgeAnswer.None);
         if (answer == EdgeAnswer.Open)
         {
