@@ -61,4 +61,5 @@
 
     <SolidColorBrush x:Key="WindowBrush" Color="#F6F5FA" />
     <SolidColorBrush x:Key="SidebarBrush" Color="#ECEAF3" />
+    <SolidColorBrush x:Key="FieldBorderBrush" Color="#24000000" />
 </ResourceDictionary>

@@ -115,6 +115,6 @@ public partial class SettingsWindow
         // On a little desktop, so the glass shows as glass.
         var desktop = new LinearGradientBrush(Color.FromRgb(0x8A, 0x5A, 0x9E), Color.FromRgb(0x3F, 0x66, 0x9E), 45);
         desktop.Freeze();
-        return new Border { Background = desktop, CornerRadius = new CornerRadius(8), Height = 88, Child = island };
+        return new Border { Background = desktop, CornerRadius = new CornerRadius(8), Height = 102, Child = island };
     }
 }

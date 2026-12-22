@@ -276,7 +276,8 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="Field" Background="{DynamicResource ControlBrush}" CornerRadius="{DynamicResource FieldRadius}">
+                    <Border x:Name="Field" Background="{DynamicResource ControlBrush}" CornerRadius="{DynamicResource FieldRadius}"
+                            BorderThickness="1" BorderBrush="{DynamicResource FieldBorderBrush}">
                         <TextBlock Text="&#xE70D;" FontFamily="{DynamicResource IconFont}" FontSize="10"
                                    Foreground="{DynamicResource SecondaryTextBrush}"
                                    HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" />

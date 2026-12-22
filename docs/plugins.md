@@ -756,6 +756,7 @@ The theme itself is a XAML file whose root element is a `ResourceDictionary`. Sh
 | `HomeGap` | double | The room between Home's tiles. Default 14. |
 | `PillFontFamily`, `PillFontSize`, `PillArtRadius`, `PillGlyphs` | FontFamily, double, CornerRadius, Boolean | The closed pill: its text (default: `UiFontFamily`, 11.5), the corners of the artwork in it (default 10, round) and whether its segments have icons. |
 | `GroupRadius`, `GroupPadding`, `GroupBorderThickness`, `GroupBorderBrush`, `FieldRadius`, `ButtonRadius` | CornerRadius, Thickness, Thickness, Brush, CornerRadius, CornerRadius | Settings and Notch's other windows: the panels their settings sit on (default 12, `14,6`, 1, `CardBorderBrush`), text boxes and drop-downs (8) and buttons (15). |
+| `FieldBorderBrush` | Brush | A thin outline around drop-downs in those windows. None by default. |
 | `HeadingFontFamily`, `SectionTitleFontSize`, `SectionTitleFontWeight`, `SidebarSelectedBrush`, `SidebarSelectedTextBrush`, `SwitchKnobBrush` | FontFamily, double, FontWeight, Brush, Brush, Brush | The same windows: headings (default: `UiFontFamily`), a section's title (15, SemiBold), the chosen section in the sidebar (default: `ControlBrush` and `TextBrush`) and the knob of a switch that is on (white). |
 | `TabNames` | Boolean | The tabs along the top are names rather than icons, where they fit. Off by default. |
 | `PlainFigures` | Boolean | Loads, the battery and the timer in the text's colour rather than colours of their own. Off by default. |

@@ -70,6 +70,8 @@
          and the size and weight of a section's title. -->
     <CornerRadius x:Key="GroupRadius">12</CornerRadius>
     <CornerRadius x:Key="FieldRadius">8</CornerRadius>
+    <!-- Around a drop-down list in a window, for a look whose lists would not stand out from the group they are in. -->
+    <SolidColorBrush x:Key="FieldBorderBrush" Color="Transparent" />
     <CornerRadius x:Key="ButtonRadius">15</CornerRadius>
     <Thickness x:Key="GroupBorderThickness">1</Thickness>
     <Thickness x:Key="GroupPadding">14,6</Thickness>
