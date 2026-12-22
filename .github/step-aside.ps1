@@ -132,10 +132,11 @@ $f.BackgroundImage = $b
 [System.Windows.Forms.Application]::Run($f)
 '@ | Set-Content $stripes
 
-# How many of the pixels in a row are neither black nor white: none of the stripes, nearly all of a blur of them.
-function Grey($name, $y, $from, $to) {
+# The share of the pixels in a row that are not the stripes they should be: about half of a black block, most of a blur.
+function Spoilt($name, $y, $from, $to) {
   $b = New-Object System.Drawing.Bitmap (Join-Path $Out "$name.png")
-  $n = 0; for ($x = $from; $x -lt $to; $x++) { $v = $b.GetPixel($x, $y).G; if ($v -gt 40 -and $v -lt 215) { $n++ } }
+  $n = 0
+  for ($x = $from; $x -lt $to; $x++) { if ([math]::Abs($b.GetPixel($x, $y).G - $(if ($x % 8 -lt 4) { 0 } else { 255 })) -gt 40) { $n++ } }
   $b.Dispose(); [math]::Round($n / ($to - $from), 2)
 }
 $settings = Join-Path $env:APPDATA 'Notch\settings.json'
@@ -155,12 +156,16 @@ foreach ($case in @(@('8-glass-pill', 34), @('9-glass-slim', 0))) {
   $under = Start-Process powershell -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-File', "`"$stripes`"" -PassThru
   Start-Sleep 7
   Picture $case[0]
-  $grey = (Grey $case[0] 70 ($mid - 480) ($mid - 200)), (Grey $case[0] 70 ($mid + 200) ($mid + 480))
-  Check "$($case[0]): nothing is blurred beside the notch ($($grey -join ', '))" (($grey | Measure-Object -Maximum).Maximum -lt 0.1)
+  $spoilt = (Spoilt $case[0] 70 ($mid - 480) ($mid - 200)), (Spoilt $case[0] 70 ($mid + 200) ($mid + 480))
+  Check "$($case[0]): nothing is blurred beside the notch ($($spoilt -join ', '))" (($spoilt | Measure-Object -Maximum).Maximum -lt 0.1)
   if ($case[1] -eq 0) {
     Move-To $mid 1; Start-Sleep 2; Picture '10-glass-open'; Move-To 40 ($screen.Height - 120); Start-Sleep 2; Picture '11-glass-closed'
-    $grey = Grey '11-glass-closed' 70 ($mid - 480) ($mid + 480)
-    Check "nor after it was open ($grey)" ($grey -lt 0.1)
+    $spoilt = Spoilt '11-glass-closed' 70 ($mid - 480) ($mid + 480)
+    Check "nor after it was open ($spoilt)" ($spoilt -lt 0.1)
+    # The bottom edge of the open notch, found by the first row under it that is all stripes: just above it the corners are clear.
+    $bottom = 100; while ($bottom -lt 590 -and (Spoilt '10-glass-open' $bottom ($mid - 200) ($mid + 200)) -gt 0.02) { $bottom++ }
+    $spoilt = Spoilt '10-glass-open' ($bottom - 4) ($mid - 298) ($mid - 290)
+    Check "the open notch's corner is clear (row $($bottom - 4): $spoilt)" ($spoilt -lt 0.1)
   }
   Stop-Process -Id $under.Id -Force; Start-Sleep 2
 }

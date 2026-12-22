@@ -16,25 +16,31 @@ internal enum FlushEdge
 /// <summary>
 /// Blurs the desktop behind the island of a glass look. Windows cannot blur behind part of a layered window
 /// such as the notch's, so this is a window of its own: never activated, kept right under the notch's window,
-/// cut to the island's outline with a window region, and given Windows' blur-behind accent. It is only ever as
-/// large as the island, and moves and reshapes with it on every frame of the animation. Changing nothing but the
-/// region of a larger window would be cheaper, but some PCs blur all of the window whatever its region is.
+/// given Windows' blur-behind accent, and moved with the island on every frame of its animation. Windows blurs all of
+/// the window's rectangle, whatever region the window is cut to, so the window is never larger than the island and
+/// keeps clear of its rounded corners.
 /// </summary>
 /// <remarks>
 /// The accent is undocumented (SetWindowCompositionAttribute), so it may do nothing on some builds of Windows;
-/// the glass is then simply clear. A window region has no anti-aliasing, so it is cut a pixel inside the island,
-/// whose own edge is drawn over it.
+/// the glass is then simply clear.
 /// </remarks>
 internal sealed class IslandBackdrop : IDisposable
 {
     private HwndSource? _source;
     private PixelRect _bounds;
-    private (int Width, int Height, int Radius, FlushEdge Edge) _outline;
     private bool _visible;
 
     /// <summary>Puts the blur under <paramref name="island"/>, in physical pixels on screen, just below the window <paramref name="notch"/>.</summary>
     public void Show(nint notch, PixelRect island, int radius, FlushEdge edge)
     {
+        // A rectangle whose corners lie on the island's curve: 0.29 of the radius in for a circle, a little more for
+        // the island's smoother corners. On a flush side there is no curve to keep clear of.
+        int inset = (int)Math.Ceiling(radius * 0.36);
+        island = new PixelRect(
+            island.Left + inset,
+            island.Top + (edge == FlushEdge.Top ? 0 : inset),
+            island.Right - inset,
+            island.Bottom - (edge == FlushEdge.Bottom ? 0 : inset));
         if (island.Width <= 2 || island.Height <= 2)
         {
             Hide();
@@ -43,15 +49,6 @@ internal sealed class IslandBackdrop : IDisposable
 
         _source ??= Create();
         nint hwnd = _source.Handle;
-
-        var outline = (island.Width, island.Height, radius, edge);
-        if (outline != _outline)
-        {
-            _outline = outline;
-
-            // Windows owns the region once it is set, and frees it.
-            _ = SetWindowRgn(hwnd, CreateOutline(island.Width, island.Height, radius, edge), true);
-        }
 
         if (!_visible || island != _bounds)
         {
@@ -103,6 +100,9 @@ internal sealed class IslandBackdrop : IDisposable
         source.AddHook(WndProc);
         nint hwnd = source.Handle;
 
+        // The bounds come in physical pixels, so WPF must not resize the window itself for a display of another scale.
+        source.DpiChanged += (_, e) => e.Handled = true;
+
         // Nothing of WPF's is drawn here: the client area is left clear, and the frame extended over all of it,
         // so what shows is what Windows draws behind the window, which the accent makes a blur of the desktop.
         source.CompositionTarget.BackgroundColor = Colors.Transparent;
@@ -131,18 +131,6 @@ internal sealed class IslandBackdrop : IDisposable
         }
 
         return source;
-    }
-
-    /// <summary>The island's outline, a pixel inside it. Along a flush edge the rounded corners lie outside the window.</summary>
-    private static nint CreateOutline(int width, int height, int radius, FlushEdge edge)
-    {
-        int diameter = Math.Max(0, 2 * (radius - 1));
-        return edge switch
-        {
-            FlushEdge.Top => CreateRoundRectRgn(1, -radius, width, height, diameter, diameter),
-            FlushEdge.Bottom => CreateRoundRectRgn(1, 1, width, height + radius, diameter, diameter),
-            _ => CreateRoundRectRgn(1, 1, width, height, diameter, diameter),
-        };
     }
 
     // The island lies over this window, so the pointer should never reach it; if it does, it goes on through.
@@ -213,16 +201,10 @@ internal sealed class IslandBackdrop : IDisposable
     private static extern int SetWindowCompositionAttribute(nint hwnd, ref WindowCompositionAttributeData data);
 
     [DllImport("user32.dll")]
-    private static extern int SetWindowRgn(nint hwnd, nint region, bool redraw);
-
-    [DllImport("user32.dll")]
     private static extern bool SetWindowPos(nint hwnd, nint insertAfter, int x, int y, int width, int height, uint flags);
 
     [DllImport("user32.dll")]
     private static extern bool ShowWindow(nint hwnd, int command);
-
-    [DllImport("gdi32.dll")]
-    private static extern nint CreateRoundRectRgn(int left, int top, int right, int bottom, int ellipseWidth, int ellipseHeight);
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmExtendFrameIntoClientArea(nint hwnd, ref Margins margins);
