@@ -86,6 +86,7 @@ internal static unsafe partial class NativeMethods
 
     internal const uint GW_HWNDNEXT = 2;
     internal const int DWMWA_CLOAKED = 14;
+    internal const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
 
     internal const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
     internal const uint WINEVENT_OUTOFCONTEXT = 0x0000;
@@ -140,6 +141,9 @@ internal static unsafe partial class NativeMethods
 
     [LibraryImport("dwmapi.dll")]
     internal static partial int DwmGetWindowAttribute(nint hwnd, int attribute, out int value, int size);
+
+    [LibraryImport("dwmapi.dll")]
+    internal static partial int DwmGetWindowAttribute(nint hwnd, int attribute, out RECT value, int size);
 
     [LibraryImport("user32.dll")]
     internal static partial nint SetWinEventHook(

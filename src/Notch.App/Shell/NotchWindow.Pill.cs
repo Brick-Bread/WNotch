@@ -28,7 +28,13 @@ public partial class NotchWindow
     private Activity? _pillActivity;
 
     /// <summary>What there is to show, in the order the user lets it take the middle of the pill.</summary>
-    private IReadOnlyList<Activity> PillActivities() => _stepAside.Arrange(Notch.Core.Shell.PillCentre.Arrange(_activities.Snapshot(), _settings.PillCentre), _aside, DateTime.UtcNow);
+    private IReadOnlyList<Activity> PillActivities()
+    {
+        IReadOnlyList<Activity> activities = Notch.Core.Shell.PillCentre.Arrange(_activities.Snapshot(), _settings.PillCentre);
+
+        // Behind a fullscreen app nobody sees the notch: what needs the user must still be news once it is back.
+        return _hiddenForFullscreen ? activities : _stepAside.Arrange(activities, _aside, DateTime.UtcNow);
+    }
 
     private static bool IsMedia(Activity activity) => activity.Id == MediaActivityPublisher.ActivityId;
 

@@ -27,6 +27,8 @@ function Picture($name) {
 }
 function Move-To($x, $y) { [void][Mouse]::SetCursorPos($x, $y) }
 function Lines { $s = [IO.File]::Open($log, 'Open', 'Read', 'ReadWrite'); $r = New-Object IO.StreamReader $s; $t = $r.ReadToEnd(); $r.Dispose(); @($t -split "`r?`n") }
+# The first start on a fresh machine can take a while; it is up once it writes its log.
+function Wait-ForNotch { for ($i = 0; $i -lt 90 -and -not (Test-Path $log); $i++) { Start-Sleep 1 }; Start-Sleep 5 }
 function Last($pattern) { @(Lines | Where-Object { $_ -match $pattern })[-1] }
 function Clicks { if (Test-Path $clicks) { @(Get-Content $clicks).Count } else { 0 } }
 function Check($what, $ok) { Write-Host ("{0}  {1}" -f $(if ($ok) { 'ok  ' } else { 'FAIL' }), $what); if (-not $ok) { $script:failed += $what } }
@@ -35,7 +37,7 @@ function Check($what, $ok) { Write-Host ("{0}  {1}" -f $(if ($ok) { 'ok  ' } els
 Move-To $mid 500
 $exe = (Get-ChildItem src/Notch.App/bin/Release -Recurse -Filter Notch.exe | Select-Object -First 1).FullName
 $notch = Start-Process $exe -ArgumentList '--trace-hover' -PassThru
-Start-Sleep 6
+Wait-ForNotch
 Picture '1-desktop'
 Check 'over the desktop it keeps its place' (-not (Last 'aside='))
 
@@ -116,4 +118,56 @@ if (Test-Path $firefox) {
 Check 'the notch is still running' (-not $notch.HasExited)
 Stop-Process -Id $notch.Id -Force -ErrorAction SilentlyContinue
 Lines | Set-Content (Join-Path $Out 'hover.log')
+
+# The glass look blurs what is behind the notch, and nothing beside it: fine stripes under the notch's window stay sharp.
+$stripes = Join-Path $Out 'stripes.ps1'
+@'
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+$f = New-Object System.Windows.Forms.Form
+$f.FormBorderStyle = 'None'; $f.StartPosition = 'Manual'; $f.Text = 'Stripes'
+$f.Bounds = New-Object System.Drawing.Rectangle 0, ([int]$env:STRIPES_TOP), ([System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width), 600
+$b = New-Object System.Drawing.Bitmap 8, 8
+for ($x = 0; $x -lt 8; $x++) { for ($y = 0; $y -lt 8; $y++) { $b.SetPixel($x, $y, $(if ($x -lt 4) { [System.Drawing.Color]::Black } else { [System.Drawing.Color]::White })) } }
+$f.BackgroundImage = $b
+[System.Windows.Forms.Application]::Run($f)
+'@ | Set-Content $stripes
+
+# The share of the pixels in a row that are not the stripes they should be: about half of a black block, most of a blur.
+function Spoilt($name, $y, $from, $to) {
+  $b = New-Object System.Drawing.Bitmap (Join-Path $Out "$name.png")
+  $n = 0
+  for ($x = $from; $x -lt $to; $x++) { if ([math]::Abs($b.GetPixel($x, $y).G - $(if ($x % 8 -lt 4) { 0 } else { 255 })) -gt 40) { $n++ } }
+  $b.Dispose(); [math]::Round($n / ($to - $from), 2)
+}
+$settings = Join-Path $env:APPDATA 'Notch\settings.json'
+$json = if (Test-Path $settings) { Get-Content $settings -Raw | ConvertFrom-Json } else { [pscustomobject]@{} }
+foreach ($pair in @{ Look = 'Glassy'; BlurBehindGlass = $true }.GetEnumerator()) { $json | Add-Member -Force $pair.Key $pair.Value }
+[void](New-Item -ItemType Directory -Force (Split-Path $settings)); $json | ConvertTo-Json -Depth 20 | Set-Content $settings
+Get-Content $settings | Set-Content (Join-Path $Out 'glass-settings.txt')
+# What the runner was told about transparency decides whether Windows blurs at all.
+Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' EnableTransparency 1 -Type DWord
+Remove-Item $log -ErrorAction SilentlyContinue
+Move-To 40 ($screen.Height - 120)
+$notch = Start-Process $exe -ArgumentList '--trace-hover' -PassThru
+Wait-ForNotch
+# The first starts below the closed notch, so it keeps its place; the second reaches under it.
+foreach ($case in @(@('8-glass-pill', 34), @('9-glass-slim', 0))) {
+  $env:STRIPES_TOP = $case[1]
+  $under = Start-Process powershell -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-File', "`"$stripes`"" -PassThru
+  Start-Sleep 7
+  Picture $case[0]
+  $spoilt = (Spoilt $case[0] 70 ($mid - 480) ($mid - 200)), (Spoilt $case[0] 70 ($mid + 200) ($mid + 480))
+  Check "$($case[0]): nothing is blurred beside the notch ($($spoilt -join ', '))" (($spoilt | Measure-Object -Maximum).Maximum -lt 0.1)
+  if ($case[1] -eq 0) {
+    Move-To $mid 1; Start-Sleep 2; Picture '10-glass-open'; Move-To 40 ($screen.Height - 120); Start-Sleep 2; Picture '11-glass-closed'
+    $spoilt = Spoilt '11-glass-closed' 70 ($mid - 480) ($mid + 480)
+    Check "nor after it was open ($spoilt)" ($spoilt -lt 0.1)
+    # The bottom edge of the open notch, found by the first row under it that is all stripes: just above it the corners are clear.
+    $bottom = 100; while ($bottom -lt 590 -and (Spoilt '10-glass-open' $bottom ($mid - 200) ($mid + 200)) -gt 0.02) { $bottom++ }
+    $spoilt = Spoilt '10-glass-open' ($bottom - 4) ($mid - 298) ($mid - 290)
+    Check "the open notch's corner is clear (row $($bottom - 4): $spoilt)" ($spoilt -lt 0.1)
+  }
+  Stop-Process -Id $under.Id -Force; Start-Sleep 2
+}
+Stop-Process -Id $notch.Id -Force -ErrorAction SilentlyContinue
 if ($failed) { Lines | Select-Object -Last 60; throw "Failed: $($failed -join '; ')" }
