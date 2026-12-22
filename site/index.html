@@ -4,25 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Notch for Windows</title>
-<meta name="description" content="A notch for Windows 11 that shows what is playing, which coding agent is waiting on you, timers and files you set aside. Free and open source.">
+<meta name="description" content="A notch for Windows 10 and 11 that shows what is playing, which coding agent is waiting on you, timers and files you set aside. Free and open source.">
 <meta property="og:title" content="Notch for Windows">
 <meta property="og:description" content="The top edge of your screen, put to use. Free and open source.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="media/fonts/ArchivoVariable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css?v=5">
-<link rel="stylesheet" href="home.css?v=5">
+<link rel="stylesheet" href="home.css?v=7">
 </head>
 <body class="home">
 
-<div class="notch" id="notch" data-state="music" role="button" tabindex="0" aria-label="Notch, a working copy. Press to open or close it.">
+<div class="notch" id="notch" data-state="music">
+ <button type="button" class="open" id="open" aria-expanded="false" aria-label="Open the notch, a working copy"></button>
  <div class="face f-music"><time class="clock">8:10</time><i class="art"></i><span class="t"><b>Papercut</b> Linkin Park</span><i class="bars"><i></i><i></i><i></i><i></i></i></div>
  <div class="face f-work"><i class="agent"></i><span class="t">upload-client</span><i class="dots"><i></i><i></i><i></i></i></div>
  <div class="face f-ask">
   <div class="line"><i class="agent"></i><span class="t">upload-client</span><em>Needs you</em></div>
-  <div class="cmd"><code>npm test</code><span><button type="button" id="deny" tabindex="-1">Deny</button><button type="button" id="allow" tabindex="-1">Allow</button></span></div>
+  <div class="cmd"><code>npm test</code><span><button type="button" id="deny">Deny</button><button type="button" id="allow">Allow</button></span></div>
  </div>
  <div class="face f-done"><i class="agent"></i><span class="t">upload-client</span><em>Done</em></div>
- <div class="face f-pic"><img id="pic" alt="" width="1120" height="790"></div>
+ <div class="face f-pic" id="pics"></div>
 </div>
 
 <header class="top"><a class="word" href="./">Notch</a><nav><a href="#styles">Styles</a><a href="#all">Features</a><a href="plugins.html">Plugins</a><a href="https://github.com/Brick-Bread/WNotch">GitHub</a></nav></header>
@@ -30,7 +31,7 @@
 <main>
 <section class="day" id="day" aria-label="A day with Notch">
  <div class="screen" id="screen">
-  <svg class="hills" id="hills" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+  <div class="hills" id="far" aria-hidden="true"></div><div class="hills" id="near" aria-hidden="true"></div>
 
   <div class="say" data-in="-1" data-out=".55">
    <h1>A notch for your Windows PC</h1>
@@ -40,7 +41,7 @@
 
   <div class="say" data-in=".72" data-out="1.95">
    <h2>Answer an agent without leaving what you’re doing</h2>
-   <p>Claude Code wants to run a command. The question comes up at the top of the screen with the command in it. Allow it or don’t. Codex, opencode, Gemini CLI and Aider are found too, wherever they are running.</p>
+   <p>Claude Code wants to run a command. The question comes up at the top of the screen with the command in it. Allow it or don’t. You can answer opencode the same way. Codex, Gemini CLI and Aider show up too.</p>
   </div>
 
   <div class="say" data-in="2.1" data-out="3.0">
@@ -101,7 +102,7 @@
 <section class="styles" id="styles">
  <div class="mode" role="group" aria-label="Dark or light"><button type="button" data-mode="dark" aria-pressed="true">Dark</button><button type="button" data-mode="light" aria-pressed="false">Light</button></div>
  <div class="panel" data-style="minimal"><h2>Ultra minimal</h2><p>No boxes and no colour, just a list with plenty of room. This is the one it starts with.</p></div>
- <div class="panel" data-style="glassy"><svg class="hills" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg><h2>Glassy <br>&amp; vivid</h2><p>See-through, with your desktop blurred behind it and the album cover’s colours spilling across.</p></div>
+ <div class="panel" data-style="glassy"><canvas class="hills" id="dusk" aria-hidden="true"></canvas><h2>Glassy <br>&amp; vivid</h2><p>See-through, with your desktop blurred behind it and the album cover’s colours spilling across.</p></div>
  <div class="panel" data-style="playful"><h2>Playful <br>&amp; bold</h2><p>Every widget gets a colour of its own, and the clock is made of dots.</p></div>
  <div class="panel" data-style="techy"><h2>Sharp <br>&amp; techy</h2><p>Square corners, monospaced figures and a line of system readings along the top.</p></div>
 </section>
@@ -110,15 +111,15 @@
  <h2>Everything it does</h2>
  <dl>
   <div><dt>Music</dt><dd>Title, artwork, play, pause, skip and seek, from Spotify, a browser tab or anything else Windows knows is playing.</dd></div>
-  <div><dt>Coding agents</dt><dd>See who is working, who is done and who is stuck. Click one to go to its window, or its exact tab in Windows Terminal. Sounds if you want them.</dd></div>
+  <div><dt>Coding agents</dt><dd>See who is working, who is done and who is stuck. Click one to go to its window, or to its tab in Windows Terminal when Notch can tell which it is. For agents running outside Notch, switch on reporting in Settings first.</dd></div>
   <div><dt>Permission prompts</dt><dd>Allow or deny commands and edits from Claude Code and opencode with the change in front of you. Claude’s questions and plans as well.</dd></div>
-  <div><dt>Usage limits</dt><dd>How much of Claude’s and Codex’s five-hour and weekly limits you have used, and when they reset.</dd></div>
+  <div><dt>Usage limits</dt><dd>How much of Claude’s and Codex’s five-hour and weekly limits you have used, and when they reset. Claude’s are off until you turn them on.</dd></div>
   <div><dt>Terminal</dt><dd>A real one, inside the notch, for Claude Code, Codex, opencode or a plain shell.</dd></div>
   <div><dt>Timers</dt><dd>Presets, any length you type, and Pomodoro.</dd></div>
   <div><dt>Deadlines and calendar</dt><dd>Your .ics feeds, and a countdown that takes over the notch as a deadline gets close.</dd></div>
-  <div><dt>Volume, brightness and power</dt><dd>Small bars instead of the Windows ones, plus Bluetooth, audio output, Caps Lock and low battery.</dd></div>
+  <div><dt>Volume, brightness and power</dt><dd>Small bars in the notch, plus Bluetooth, audio output, Caps Lock and low battery.</dd></div>
   <div><dt>Shelf</dt><dd>Somewhere to leave files while you change windows.</dd></div>
-  <div><dt>Clipboard history</dt><dd>Off until you turn it on. Kept in memory only, and it never keeps what a password manager copies.</dd></div>
+  <div><dt>Clipboard history</dt><dd>Off until you turn it on. Only what you pin is saved to disk, and copies that password managers mark as private are skipped.</dd></div>
   <div><dt>Command palette</dt><dd>One hotkey to start a timer, jump to an agent or open a tab.</dd></div>
   <div><dt>Scripts</dt><dd><code>notch://</code> links, a <code>notchctl</code> command and a local webhook, so a build can tell you it finished.</dd></div>
   <div><dt>Where it goes</dt><dd>Hanging from the top edge, floating just below it, or in the taskbar. On any display.</dd></div>
@@ -136,7 +137,7 @@
  <h2>Install</h2>
  <div>
  <ol>
-  <li>Download the installer and run it. It doesn’t ask for admin rights.</li>
+  <li>Download the installer and run it. It doesn’t ask for admin rights, and needs Windows 10 version 2004 or later.</li>
   <li>Windows will warn you that it doesn’t recognise the app, because the installer isn’t code-signed. Choose <b>More info</b>, then <b>Run anyway</b>. The <a href="https://github.com/Brick-Bread/WNotch">source is on GitHub</a> if you would rather check first.</li>
   <li>Point at the top of your screen.</li>
  </ol>
@@ -146,6 +147,6 @@
 </section>
 </main>
 <footer><span>Notch is open source.</span><a href="https://github.com/Brick-Bread/WNotch/blob/main/LICENSE">Licence</a><a href="https://github.com/Brick-Bread/WNotch">GitHub</a><a href="plugins.html">Plugins</a></footer>
-<script src="home.js?v=5"></script>
+<script src="home.js?v=7"></script>
 </body>
 </html>
