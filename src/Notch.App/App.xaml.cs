@@ -252,6 +252,12 @@ public partial class App : Application
             window.UseDisplay(display - 1);
         }
 
+        // --navigation=top|dock|rail|pages shows the tabs that way for this run only.
+        if (Enum.TryParse(Option(e, "--navigation="), ignoreCase: true, out NotchNavigation navigation))
+        {
+            window.UseNavigation(navigation);
+        }
+
         // --style=notch|island and --position=topcenter|taskbarleft show that look for this run only.
         window.UseAppearance(
             Enum.TryParse(Option(e, "--style="), ignoreCase: true, out NotchStyle style) ? style : null,

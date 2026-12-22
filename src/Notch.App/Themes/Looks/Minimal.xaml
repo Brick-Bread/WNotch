@@ -23,6 +23,9 @@
     <sys:Double x:Key="MediaWashOpacity">0</sys:Double>
     <sys:Double x:Key="MediaBarHeight">2</sys:Double>
     <sys:Double x:Key="HomeGap">4</sys:Double>
+    <CornerRadius x:Key="PillArtRadius">4</CornerRadius>
+    <sys:Boolean x:Key="PillGlyphs">False</sys:Boolean>
+    <sys:Boolean x:Key="TabNames">True</sys:Boolean>
     <sys:Boolean x:Key="HomeAsList">True</sys:Boolean>
 
     <Style x:Key="CardLabel" TargetType="TextBlock">

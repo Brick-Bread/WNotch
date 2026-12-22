@@ -754,6 +754,8 @@ The theme itself is a XAML file whose root element is a `ResourceDictionary`. Sh
 | `MediaTileBrush`, `MediaTileBorderBrush`, `MediaTilePadding` | Brush, Brush, Thickness | A panel behind the media card. None by default. |
 | `IslandPatternBrush` | Brush | A pattern over the open island, under its content. None by default. |
 | `HomeGap` | double | The room between Home's tiles. Default 14. |
+| `PillFontFamily`, `PillFontSize`, `PillArtRadius`, `PillGlyphs` | FontFamily, double, CornerRadius, Boolean | The closed pill: its text (default: `UiFontFamily`, 11.5), the corners of the artwork in it (default 10, round) and whether its segments have icons. |
+| `TabNames` | Boolean | The tabs along the top are names rather than icons, where they fit. Off by default. |
 | `HomeAsList`, `HomeStatusStrip` | Boolean | Home as a list with each widget's name at the left, and a line of system figures on top of Home. Both off by default. |
 | `MediaWashOpacity`, `MediaWashWidth`, `MediaWashHeight` | double | The artwork's colour washed over the island behind the media card. Default 0.4, 340 by 240. |
 | `TerminalBackgroundBrush`, `TerminalForegroundBrush`, `TerminalCursorBrush`, `TerminalSelectionBrush` | Brush | Terminal colours. They default to `IslandBrush` and `TextBrush` (solid colours only). |

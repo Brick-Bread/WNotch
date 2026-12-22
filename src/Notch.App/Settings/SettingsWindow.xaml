@@ -35,6 +35,53 @@
                 </Setter>
             </Style>
 
+            <!-- The pill editor's lanes and the chips dragged between them. -->
+            <Style x:Key="Lane" TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource ControlBrush}" />
+                <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
+                <Setter Property="Padding" Value="8,8,8,2" />
+                <Setter Property="MinHeight" Value="120" />
+                <Style.Triggers>
+                    <Trigger Property="IsEnabled" Value="False">
+                        <Setter Property="Opacity" Value="0.4" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="LaneTitle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="10.5" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+                <Setter Property="Margin" Value="2,0,0,7" />
+            </Style>
+            <Style x:Key="Chip" TargetType="Button">
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                <Setter Property="Background" Value="{DynamicResource WindowBrush}" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="FontWeight" Value="Medium" />
+                <Setter Property="Padding" Value="8,5" />
+                <Setter Property="Cursor" Value="SizeAll" />
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Surface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="1.5" CornerRadius="{DynamicResource SmallRadius}" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Surface" Property="Background" Value="{DynamicResource HoverBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
             <!-- A row: a label on the left and its control filling a fixed width on the right. -->
             <Style x:Key="Row" TargetType="DockPanel">
                 <Setter Property="Margin" Value="0,7" />
@@ -240,7 +287,18 @@
                         <TextBlock Text="PAGES" Style="{StaticResource Heading}" />
                         <Border Style="{StaticResource Group}">
                             <StackPanel>
-                                <TextBlock Style="{StaticResource Help}" Margin="0,0,0,6"
+                                <DockPanel Style="{StaticResource Row}">
+                                    <TextBlock Text="Navigation" Style="{StaticResource RowLabel}" />
+                                    <ComboBox x:Name="Navigation" DockPanel.Dock="Right" Width="260" SelectedValuePath="Tag"
+                                              ToolTip="How you switch between the pages of the open notch. Automatic is a row along the top, or a dock when the notch is in the taskbar.">
+                                        <ComboBoxItem Tag="Automatic" Content="Automatic" />
+                                        <ComboBoxItem Tag="Top" Content="Tabs along the top" />
+                                        <ComboBoxItem Tag="Dock" Content="Dock along the bottom" />
+                                        <ComboBoxItem Tag="Rail" Content="Rail down the side" />
+                                        <ComboBoxItem Tag="Pages" Content="Pages with dots (swipe sideways)" />
+                                    </ComboBox>
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource Help}" Margin="0,6,0,6"
                                            Text="Tick the pages you want in the open notch and put them in order; their tabs follow it. Home always stays. Plugin pages show while their plugin runs." />
                                 <!-- One row per page: a tick box and up and down buttons, added in code. -->
                                 <StackPanel x:Name="PageList" />
@@ -278,16 +336,61 @@
                             </StackPanel>
                         </Border>
 
-                        <TextBlock Text="INFO STRIP" Style="{StaticResource Heading}" />
+                        <TextBlock Text="LAYOUT" Style="{StaticResource Heading}" />
                         <Border Style="{StaticResource Group}">
                             <StackPanel>
-                                <CheckBox x:Name="PillInfoStrip" Content="Show more beside the pill's activity, between dividers"
-                                          ToolTip="The closed notch grows wider to show the segments ticked below, either side of what it shows. With nothing going on, they make the resting pill." />
+                                <!-- The pill as it would be, scaled down when it is wider than the window. -->
+                                <Border CornerRadius="{DynamicResource ControlRadius}" Margin="0,8,0,0" Padding="16,0,16,22" ClipToBounds="True">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Offset="0" Color="#4A2A4A" />
+                                            <GradientStop Offset="1" Color="#23365C" />
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center" VerticalAlignment="Top">
+                                        <Border Background="{DynamicResource IslandBrush}" BorderBrush="{DynamicResource IslandBorderBrush}"
+                                                CornerRadius="0,0,14,14" MinHeight="28" Padding="14,0" SnapsToDevicePixels="True">
+                                            <StackPanel x:Name="PillPreview" Orientation="Horizontal" />
+                                        </Border>
+                                    </Viewbox>
+                                </Border>
+                                <!-- Drag chips between the lanes; filled in code (SettingsWindow.PillSegments.cs). -->
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="1.5*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                        <Border x:Name="PillLeftLane" Grid.Column="0" Style="{StaticResource Lane}" IsEnabled="{Binding IsChecked, ElementName=PillInfoStrip}">
+                                            <StackPanel>
+                                                <TextBlock Text="LEFT" Style="{StaticResource LaneTitle}" />
+                                                <StackPanel x:Name="PillLeftChips" />
+                                            </StackPanel>
+                                        </Border>
+                                        <Border x:Name="PillCentreLane" Grid.Column="1" Style="{StaticResource Lane}" Margin="8,0">
+                                            <StackPanel>
+                                                <TextBlock Text="CENTRE, IN ORDER" Style="{StaticResource LaneTitle}" />
+                                                <StackPanel x:Name="PillCentreChips" />
+                                            </StackPanel>
+                                        </Border>
+                                        <Border x:Name="PillRightLane" Grid.Column="2" Style="{StaticResource Lane}" IsEnabled="{Binding IsChecked, ElementName=PillInfoStrip}">
+                                            <StackPanel>
+                                                <TextBlock Text="RIGHT" Style="{StaticResource LaneTitle}" />
+                                                <StackPanel x:Name="PillRightChips" />
+                                            </StackPanel>
+                                        </Border>
+                                </Grid>
+                                <Border x:Name="PillOffLane" Style="{StaticResource Lane}" MinHeight="0" Margin="0,8,0,0"
+                                        IsEnabled="{Binding IsChecked, ElementName=PillInfoStrip}">
+                                    <StackPanel>
+                                        <TextBlock Text="NOT SHOWN" Style="{StaticResource LaneTitle}" />
+                                        <WrapPanel x:Name="PillOffChips" MinHeight="30" />
+                                    </StackPanel>
+                                </Border>
+                                <StackPanel x:Name="PillSegmentOptions" Margin="0,8,0,4" />
+                                <CheckBox x:Name="PillInfoStrip" Content="Show the left and right sides"
+                                          ToolTip="The closed notch grows wider to show what is on its left and right, either side of the centre. With nothing going on, they make the resting pill." />
                                 <StackPanel IsEnabled="{Binding IsChecked, ElementName=PillInfoStrip}">
-                                    <TextBlock Style="{StaticResource Help}" Margin="0,6,0,4"
-                                               Text="Tick what to show. Higher in the list gets room first; the ones that fit are shown left to right in this order." />
-                                    <!-- One row per segment: a tick box and up and down buttons, added in code. -->
-                                    <StackPanel x:Name="PillSegmentList" Margin="0,0,0,4" />
                                     <DockPanel Style="{StaticResource Row}">
                                         <TextBlock Text="Separators" Style="{StaticResource RowLabel}" />
                                         <ComboBox x:Name="PillSeparators" DockPanel.Dock="Right" Width="260"

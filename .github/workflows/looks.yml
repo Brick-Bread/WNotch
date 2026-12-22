@@ -36,15 +36,21 @@ jobs:
             foreach ($theme in 'dark', 'light') { ,@("$look-$theme", @("--look=$look", "--theme=$theme")) }
           }
           $runs += ,@('new-age', @('--plugin-theme=notch.new-age/new-age'))
+          $runs += ,@('nav-glassy-dock', @('--look=glassy', '--theme=dark', '--navigation=dock'))
+          $runs += ,@('nav-minimal-rail', @('--look=minimal', '--theme=light', '--navigation=rail'))
+          $runs += ,@('nav-techy-rail', @('--look=techy', '--theme=dark', '--navigation=rail'))
+          $runs += ,@('nav-playful-pages', @('--look=playful', '--theme=dark', '--navigation=pages'))
           foreach ($run in $runs) {
             Copy-Item .github/looks-settings.json "$env:APPDATA\Notch\settings.json" -Force
             $out = Join-Path $PWD "looks/$($run[0])"
-            $arguments = @('--demo', '--with-settings', "--screenshots=`"$out`"") + $run[1]
+            $arguments = @('--demo', "--screenshots=`"$out`"") + $run[1]
+            if ($run[0] -notlike 'nav-*') { $arguments += '--with-settings' }
             $p = Start-Process $exe -ArgumentList $arguments -PassThru
-            if (-not $p.WaitForExit(150000)) { $p.Kill() }
+            if (-not $p.WaitForExit(90000)) { $p.Kill() }
             $count = (Get-ChildItem $out -Filter *.png -ErrorAction SilentlyContinue).Count
             Write-Host "$($run[0]): exit $($p.ExitCode), $count pictures"
             if ($p.ExitCode -ne 0 -or $count -lt 12) { $failed += $run[0] }
+            if ($count -eq 0) { break }
           }
           Get-ChildItem "$env:LOCALAPPDATA\Notch" -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "== $($_.Name)"; Get-Content $_.FullName -Tail 60 }
           if ($failed) { throw "Failed: $($failed -join ', ')" }

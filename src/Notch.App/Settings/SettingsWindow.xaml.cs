@@ -88,6 +88,7 @@ public partial class SettingsWindow : Window
         Closed += (_, _) => _installFlow.EnabledChanged -= OnPluginSwitchedElsewhere;
 
         Position.SelectedIndex = (int)settings.Position;
+        Navigation.SelectedValue = settings.Navigation.ToString();
         IslandStyle.SelectedIndex = (int)settings.Style;
         Look.SelectedValue = settings.Look.ToString();
         BlurBehindGlass.IsChecked = settings.BlurBehindGlass;
@@ -125,7 +126,8 @@ public partial class SettingsWindow : Window
         PillInfoStrip.IsChecked = settings.PillInfoStrip;
         PillSeparators.SelectedIndex = (int)settings.PillSeparators;
         _pillSegments = Notch.Core.Shell.PillInfo.Normalize(settings.PillSegments);
-        ShowPillSegments();
+        _pillCentre = Notch.Core.Shell.PillCentre.Normalize(settings.PillCentre);
+        InitializePillEditor();
         PillMaxWidth.Minimum = Notch.Core.Shell.PillInfo.MinMaxWidth;
         PillMaxWidth.Maximum = Notch.Core.Shell.PillInfo.MaxMaxWidth;
         PillMaxWidth.ValueChanged += (_, _) => PillMaxWidthText.Text = $"{PillMaxWidth.Value:0} px";
@@ -526,6 +528,7 @@ public partial class SettingsWindow : Window
         _settings.Look = Enum.TryParse(Look.SelectedValue as string, out NotchLook look) ? look : NotchLook.Minimal;
         _settings.BlurBehindGlass = BlurBehindGlass.IsChecked == true;
         _settings.Position = (NotchPosition)Math.Max(0, Position.SelectedIndex);
+        _settings.Navigation = Enum.TryParse(Navigation.SelectedValue as string, out NotchNavigation navigation) ? navigation : NotchNavigation.Automatic;
         _settings.Style = (NotchStyle)Math.Max(0, IslandStyle.SelectedIndex);
         _settings.AccentColor = AccentSwatches.Children.OfType<RadioButton>()
             .FirstOrDefault(swatch => swatch.IsChecked == true)?.Tag as string ?? _settings.AccentColor;
@@ -548,6 +551,7 @@ public partial class SettingsWindow : Window
         _settings.PillInfoStrip = PillInfoStrip.IsChecked == true;
         _settings.PillSeparators = (Notch.Core.Shell.PillSeparators)Math.Max(0, PillSeparators.SelectedIndex);
         _settings.PillSegments = Notch.Core.Shell.PillInfo.Normalize(_pillSegments);
+        _settings.PillCentre = Notch.Core.Shell.PillCentre.Normalize(_pillCentre);
         _settings.PillMaxWidth = Notch.Core.Shell.PillInfo.ClampMaxWidth((int)Math.Round(PillMaxWidth.Value));
         _settings.PillWeatherCity = PillWeatherCity.Text.Trim();
         _settings.PillWeatherFahrenheit = PillWeatherFahrenheit.IsChecked == true;

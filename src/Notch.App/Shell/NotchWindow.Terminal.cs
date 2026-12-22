@@ -214,13 +214,7 @@ public partial class NotchWindow
 
         int step = _tabWheel < 0 ? 1 : -1;
         _tabWheel = 0;
-        RadioButton[] tabs = [.. TabStrip.Children.OfType<RadioButton>().Where(t => t.IsVisible && t.IsEnabled)];
-        int current = Array.FindIndex(tabs, t => t.IsChecked == true);
-        int next = current + step;
-        if (current >= 0 && next >= 0 && next < tabs.Length)
-        {
-            tabs[next].IsChecked = true;
-        }
+        StepPage(step);
     }
 
     private void SelectTab(NotchTab tab)
@@ -247,7 +241,11 @@ public partial class NotchWindow
             {
                 EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
             });
+            SlideIn(shown);
         }
+
+        _tabBefore = TabStrip.Children.OfType<RadioButton>().FirstOrDefault(t => t.IsChecked == true);
+        UpdateNavigationTitle();
 
         if (tab != NotchTab.Home)
         {

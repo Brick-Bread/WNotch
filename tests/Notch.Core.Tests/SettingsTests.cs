@@ -107,6 +107,24 @@ public class SettingsTests
         });
     }
 
+    [Theory]
+    [InlineData(NotchNavigation.Automatic, false, NotchNavigation.Top)]
+    [InlineData(NotchNavigation.Automatic, true, NotchNavigation.Dock)]
+    [InlineData(NotchNavigation.Rail, true, NotchNavigation.Rail)]
+    [InlineData(NotchNavigation.Top, true, NotchNavigation.Top)]
+    [InlineData((NotchNavigation)42, false, NotchNavigation.Top)]
+    public void Navigation_left_to_notch_follows_its_place(NotchNavigation chosen, bool atBottom, NotchNavigation expected) =>
+        Assert.Equal(expected, NotchNavigations.Resolve(chosen, atBottom));
+
+    [Fact]
+    public void Navigation_is_automatic_until_chosen_and_saved_by_name() => WithStore(store =>
+    {
+        Assert.Equal(NotchNavigation.Automatic, store.Load().Navigation);
+        store.Save(new AppSettings { Navigation = NotchNavigation.Pages });
+        Assert.Contains("\"Navigation\": \"Pages\"", File.ReadAllText(store.FilePath));
+        Assert.Equal(NotchNavigation.Pages, store.Load().Navigation);
+    });
+
     [Fact]
     public void Accent_defaults_to_the_styles_own()
     {

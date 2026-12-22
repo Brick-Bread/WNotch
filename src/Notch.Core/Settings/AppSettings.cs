@@ -24,6 +24,10 @@ public sealed class AppSettings
     [JsonConverter(typeof(JsonStringEnumConverter<NotchPosition>))]
     public NotchPosition Position { get; set; } = NotchPosition.TopCenter;
 
+    /// <summary>How the open notch's pages are switched between: tabs along the top, a dock, a side rail or pages with dots.</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<NotchNavigation>))]
+    public NotchNavigation Navigation { get; set; } = NotchNavigation.Automatic;
+
     /// <summary>Open the notch by hovering over it. When off, it opens on click only.</summary>
     public bool ExpandOnHover { get; set; } = true;
 
@@ -249,6 +253,9 @@ public sealed class AppSettings
 
     /// <summary>The info strip's segments, in the order they are given room; see <see cref="Shell.PillInfo.Normalize"/>.</summary>
     public List<Shell.PillSegmentSetting> PillSegments { get; set; } = Shell.PillInfo.Defaults();
+
+    /// <summary>What may take the middle of the closed pill, the first of them that has something to show.</summary>
+    public List<Shell.PillCentreSetting> PillCentre { get; set; } = Shell.PillCentre.Defaults();
 
     /// <summary>How the info strip's segments are set out: split by lines, by gaps, or stacked against the left.</summary>
     [JsonConverter(typeof(JsonStringEnumConverter<Shell.PillSeparators>))]

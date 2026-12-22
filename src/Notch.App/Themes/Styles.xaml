@@ -165,6 +165,32 @@
         </Setter>
     </Style>
 
+    <!-- A page's dot, for the navigation without tabs: a wider one for the page showing. Easier to hit than it looks. -->
+    <Style x:Key="PageDot" TargetType="RadioButton">
+        <Setter Property="Height" Value="24" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border Background="Transparent" Padding="4,0">
+                        <Border x:Name="Dot" Width="6" Height="6" CornerRadius="3" Opacity="0.35"
+                                Background="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Dot" Property="Opacity" Value="0.7" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Dot" Property="Width" Value="18" />
+                            <Setter TargetName="Dot" Property="Opacity" Value="1" />
+                            <Setter TargetName="Dot" Property="Background" Value="{DynamicResource AccentBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- A group on the Home and Stats tabs: one faint fill, no edge unless a theme gives CardBorderBrush a colour. -->
     <Style x:Key="Card" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource CardBrush}" />

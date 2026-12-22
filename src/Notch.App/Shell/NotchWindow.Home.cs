@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Notch.Core.Plugins;
+using Notch.Core.Settings;
 using Notch.Core.Widgets;
 using Notch.Platform.Display;
 
@@ -107,15 +108,20 @@ public partial class NotchWindow
     /// <summary>The open island's height on the Home tab: its content measured at the width it has, plus the margins, up to the most it may grow to.</summary>
     private double MeasureHomeHeight()
     {
-        double width = OpenWidth - 36;
+        double width = OpenWidth - 36 - NavigationWidth;
+        bool rail = Navigation == NotchNavigation.Rail;
 
         // A widget that changed (a row added, an item ticked) has only marked itself for measuring; its parents
         // learn of it in the next layout pass. Run that first, or the measure below would give the old height.
         UpdateLayout();
         HomePanel.Measure(new Size(width, double.PositiveInfinity));
-        NavBar.Measure(new Size(width, double.PositiveInfinity));
-        double tabs = Math.Max(24, NavBar.DesiredSize.Height);
+        NavBar.Measure(new Size(rail ? double.PositiveInfinity : width, double.PositiveInfinity));
+        double tabs = rail ? 0 : Math.Max(24, NavBar.DesiredSize.Height);
         double height = Math.Ceiling(14 + tabs + HomePanel.DesiredSize.Height + 18);
+        if (rail)
+        {
+            height = Math.Max(height, RailHeight());
+        }
 
         double limit = MaxHomeHeight;
         if (_display is { } display)
@@ -450,7 +456,8 @@ public partial class NotchWindow
 
     /// <summary>The pencil and the settings button only belong to Home; other tabs keep the corner to themselves.</summary>
     private void UpdateHomeEditButton() =>
-        HomeEditButton.Visibility = _tab == NotchTab.Home ? Visibility.Visible : Visibility.Collapsed;
+        HomeEditButton.Visibility = _tab == NotchTab.Home ? Visibility.Visible
+            : Navigation == NotchNavigation.Pages ? Visibility.Hidden : Visibility.Collapsed;
 
     private void ResetHome()
     {

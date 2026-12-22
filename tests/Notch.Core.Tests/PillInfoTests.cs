@@ -30,6 +30,60 @@ public class PillInfoTests
         Assert.Equal(PillSegmentKind.Clock, result[1].Kind);
         Assert.Equal(Enum.GetValues<PillSegmentKind>().Length, result.Count);
         Assert.All(result.Skip(2), s => Assert.False(s.Enabled));
+        Assert.All(result, s => Assert.NotNull(s.Side));
+    }
+
+    [Fact]
+    public void Segments_saved_without_a_side_stay_where_they_were_drawn()
+    {
+        List<PillSegmentSetting> result = PillInfo.Normalize(
+        [
+            new() { Kind = PillSegmentKind.Battery, Enabled = true },
+            new() { Kind = PillSegmentKind.Media },
+            new() { Kind = PillSegmentKind.Stats, Enabled = true },
+            new() { Kind = PillSegmentKind.Clock, Enabled = true },
+        ]);
+
+        Assert.Equal(
+            [PillSide.Left, PillSide.Left, PillSide.Right],
+            result.Where(s => s.Enabled).Select(s => s.Side!.Value));
+        Assert.Equal(PillSide.Right, PillInfo.Normalize([new() { Kind = PillSegmentKind.Clock, Enabled = true, Side = PillSide.Right }])[0].Side);
+    }
+
+    [Fact]
+    public void Options_are_as_they_come_until_changed_and_survive_saving()
+    {
+        var clock = new PillSegmentSetting { Kind = PillSegmentKind.Clock, Enabled = true };
+        Assert.True(clock.Has("date"));
+        Assert.False(clock.Has("seconds"));
+        clock.Options["seconds"] = true;
+        clock.Options["date"] = false;
+
+        string path = Path.Combine(Path.GetTempPath(), $"notch-pill-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new SettingsStore(path);
+            var settings = new AppSettings { PillSegments = PillInfo.Normalize([clock]) };
+            settings.PillCentre.Reverse();
+            store.Save(settings);
+            AppSettings loaded = store.Load();
+            Assert.True(loaded.PillSegments[0].Has("seconds"));
+            Assert.False(loaded.PillSegments[0].Has("date"));
+            Assert.Equal(PillCentreKind.Other, loaded.PillCentre[0].Kind);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Fit_gives_room_to_the_ends_first()
+    {
+        PillLayout layout = PillInfo.Fit([50, 50, 50, 50], [false, false, true, true], centre: 100, divider: 10, sides: 0, maxWidth: 220);
+
+        Assert.Equal([0], layout.Left);
+        Assert.Equal([3], layout.Right);
     }
 
     [Fact]
@@ -41,7 +95,7 @@ public class PillInfoTests
     [Fact]
     public void Fit_without_an_activity_puts_everything_on_one_side()
     {
-        PillLayout layout = PillInfo.Fit([50, 40, 30], centre: 0, divider: 21, sides: 28, maxWidth: 900);
+        PillLayout layout = PillInfo.Fit([50, 40, 30], [false, false, true], centre: 0, divider: 21, sides: 28, maxWidth: 900);
 
         Assert.Equal([0, 1, 2], layout.Left);
         Assert.Empty(layout.Right);
@@ -51,7 +105,7 @@ public class PillInfoTests
     [Fact]
     public void Fit_with_an_activity_splits_in_order_around_it()
     {
-        PillLayout layout = PillInfo.Fit([50, 40, 30], centre: 300, divider: 21, sides: 28, maxWidth: 900);
+        PillLayout layout = PillInfo.Fit([50, 40, 30], [false, false, true], centre: 300, divider: 21, sides: 28, maxWidth: 900);
 
         Assert.Equal([0, 1], layout.Left);
         Assert.Equal([2], layout.Right);
@@ -61,7 +115,7 @@ public class PillInfoTests
     [Fact]
     public void Fit_stacked_keeps_every_segment_before_the_activity()
     {
-        PillLayout layout = PillInfo.Fit([50, 40, 30], centre: 300, divider: 12, sides: 0, maxWidth: 900, split: false);
+        PillLayout layout = PillInfo.Fit([50, 40, 30], [false, false, true], centre: 300, divider: 12, sides: 0, maxWidth: 900, split: false);
 
         Assert.Equal([0, 1, 2], layout.Left);
         Assert.Empty(layout.Right);
@@ -71,7 +125,7 @@ public class PillInfoTests
     [Fact]
     public void Fit_drops_what_does_not_fit_but_keeps_narrower_later_segments()
     {
-        PillLayout layout = PillInfo.Fit([100, 400, 60], centre: 300, divider: 20, sides: 20, maxWidth: 520);
+        PillLayout layout = PillInfo.Fit([100, 400, 60], [false, false, true], centre: 300, divider: 20, sides: 20, maxWidth: 520);
 
         Assert.Equal([0], layout.Left);
         Assert.Equal([2], layout.Right);

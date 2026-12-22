@@ -27,6 +27,9 @@ public partial class NotchWindow
     /// <summary>The activity the pill shows, which also decides how wide it is (<see cref="BaseShapeFor"/>).</summary>
     private Activity? _pillActivity;
 
+    /// <summary>What there is to show, in the order the user lets it take the middle of the pill.</summary>
+    private IReadOnlyList<Activity> PillActivities() => Notch.Core.Shell.PillCentre.Arrange(_activities.Snapshot(), _settings.PillCentre);
+
     private static bool IsMedia(Activity activity) => activity.Id == MediaActivityPublisher.ActivityId;
 
     /// <summary>The pill's width for an activity: wide enough for what it shows, and no wider.</summary>

@@ -212,8 +212,9 @@ internal sealed class GlowController : IDisposable
 
     private static GradientStopCollection Uniform(Color color, int count)
     {
-        Span<Color> colors = stackalloc Color[count];
-        colors.Fill(color);
+        // Not on the stack: a WPF colour holds a reference, which only shows when the app runs, not in the compiler.
+        var colors = new Color[count];
+        Array.Fill(colors, color);
         return Stops(colors);
     }
 
@@ -408,8 +409,8 @@ internal sealed class GlowController : IDisposable
         Glow? shape = _shapeGlow;
         double rimLevel = Math.Min(1, level);
         int signature = 17;
-        Span<Color> blooms = stackalloc Color[BloomStops];
-        Span<Color> rims = stackalloc Color[BloomStops];
+        var blooms = new Color[BloomStops];
+        var rims = new Color[BloomStops];
         for (int i = 0; i < BloomStops; i++)
         {
             double position = (double)i / (BloomStops - 1);
@@ -447,7 +448,7 @@ internal sealed class GlowController : IDisposable
     private void DrawSegments(IReadOnlyList<GlowSegment> segments, double reach)
     {
         int count = segments.Count;
-        Span<Color> colors = count <= 64 ? stackalloc Color[count] : new Color[count];
+        var colors = new Color[count];
         for (int i = 0; i < count; i++)
         {
             GlowSegment segment = segments[i];

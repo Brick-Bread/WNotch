@@ -173,6 +173,7 @@ public partial class NotchWindow : Window
         InitializeDeadlines(deadlines);
         InitializePillMotion();
         _settings.PillSegments = PillInfo.Normalize(_settings.PillSegments);
+        _settings.PillCentre = PillCentre.Normalize(_settings.PillCentre);
         _settings.Pages = NotchPages.Normalize(_settings.Pages);
         UpdateTabs();
 
@@ -246,10 +247,10 @@ public partial class NotchWindow : Window
     /// <summary>Takes the closed pill's resting width (not swollen under the pointer) as the open notch's width.</summary>
     private void TakeOpenWidth()
     {
-        IReadOnlyList<Activity> activities = _activities.Snapshot();
+        IReadOnlyList<Activity> activities = PillActivities();
         NotchMode closed = NotchModeResolver.Resolve(false, activities);
         double width = RestingShapeFor(closed is NotchMode.Peek ? NotchMode.Compact : closed).Width;
-        _openWidth = Math.Clamp(Math.Round(width), MinOpenWidth, MaxOpenWidth);
+        _openWidth = Math.Clamp(Math.Round(width), MinOpenWidth + NavigationWidth, MaxOpenWidth);
     }
 
     /// <summary>
@@ -271,10 +272,10 @@ public partial class NotchWindow : Window
     {
         Shape shape = BaseShapeFor(mode);
 
-        // The tabs' fixed heights were made for the row of tabs; the dock is a little taller. Home measures its own.
-        if (mode == NotchMode.Expanded && DockNavigation && _tab != NotchTab.Home)
+        // The tabs' fixed heights were made for the row of tabs; other navigations take more room. Home measures its own.
+        if (mode == NotchMode.Expanded && _tab != NotchTab.Home)
         {
-            shape = shape with { Height = shape.Height + DockExtraHeight };
+            shape = shape with { Height = WithNavigation(shape.Height) };
         }
 
         return shape with { Radius = shape.Radius * ThemeManager.IslandRadiusScale };
@@ -409,6 +410,11 @@ public partial class NotchWindow : Window
         {
             handled = true;
         }
+        else if (msg == WM_MOUSEHWHEEL)
+        {
+            // The step is the signed high word; positive is to the right.
+            handled = OnHorizontalWheel(unchecked((short)((long)wParam >> 16)));
+        }
         else if (msg == ClipboardListener.UpdateMessage)
         {
             OnClipboardUpdate();
@@ -457,7 +463,8 @@ public partial class NotchWindow : Window
         _outlineDrawn = default;
         ApplyShape();
 
-        // The look may lay Home out another way, or colour its tiles.
+        // The look may draw the tabs another way, lay Home out another way, or colour its tiles.
+        ApplyNavigation();
         LayoutHome();
     }
 
@@ -1061,7 +1068,7 @@ public partial class NotchWindow : Window
     {
         _refreshPending = false;
         PublishShellState();
-        IReadOnlyList<Activity> activities = _activities.Snapshot();
+        IReadOnlyList<Activity> activities = PillActivities();
         NotchMode mode = NotchModeResolver.Resolve(_expanded, activities);
 
         if (mode == NotchMode.Expanded)

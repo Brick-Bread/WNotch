@@ -240,16 +240,12 @@ public partial class NotchWindow
             var key = (entry.PluginId, entry.Page.Id);
             if (_pageTabs.TryGetValue(key, out RadioButton? existing))
             {
-                ShowPageTab(existing, entry.Page);
+                _pageTabPages[existing] = entry.Page;
                 continue;
             }
 
-            var tab = new RadioButton
-            {
-                Style = (Style)FindResource("TabButton"),
-                Tag = key,
-            };
-            ShowPageTab(tab, entry.Page);
+            var tab = new RadioButton { Tag = key };
+            _pageTabPages[tab] = entry.Page;
             tab.Checked += (_, _) =>
             {
                 _pageKey = key;
@@ -261,45 +257,6 @@ public partial class NotchWindow
 
         // In the user's order, and hidden if the user hid it.
         UpdateTabs();
-    }
-
-    /// <summary>
-    /// A plugin page's tab: its name along the top, or in the dock an icon (its glyph, else its name's first letter)
-    /// with the name as its tooltip.
-    /// </summary>
-    private void ShowPageTab(RadioButton tab, PluginPage page)
-    {
-        tab.ToolTip = page.Title;
-        _pageTabPages[tab] = page;
-        if (DockNavigation)
-        {
-            bool glyph = !string.IsNullOrWhiteSpace(page.Glyph);
-            tab.Content = glyph ? page.Glyph : page.Title.Trim() is { Length: > 0 } title ? char.ToUpperInvariant(title[0]).ToString() : "?";
-            if (glyph)
-            {
-                tab.SetResourceReference(FontFamilyProperty, "IconFont");
-            }
-            else
-            {
-                tab.ClearValue(FontFamilyProperty);
-            }
-
-            tab.FontWeight = FontWeights.SemiBold;
-            tab.Width = DockTabSize;
-            tab.Height = DockTabSize;
-            tab.Padding = new Thickness(0);
-            tab.FontSize = 13;
-        }
-        else
-        {
-            tab.Content = page.Title;
-            tab.ClearValue(FontFamilyProperty);
-            tab.ClearValue(FontWeightProperty);
-            tab.ClearValue(WidthProperty);
-            tab.ClearValue(HeightProperty);
-            tab.ClearValue(PaddingProperty);
-            tab.ClearValue(FontSizeProperty);
-        }
     }
 
     /// <summary>

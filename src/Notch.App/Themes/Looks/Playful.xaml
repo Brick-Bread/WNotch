@@ -26,6 +26,8 @@
     <Thickness x:Key="MediaTilePadding">20,18</Thickness>
     <RotateTransform x:Key="MediaArtTransform" Angle="-4" />
     <SolidColorBrush x:Key="MediaArtShadowBrush" Color="#111111" />
+    <sys:Double x:Key="PillFontSize">12</sys:Double>
+    <CornerRadius x:Key="PillArtRadius">7</CornerRadius>
     <sys:Double x:Key="HomeGap">10</sys:Double>
 
     <SolidColorBrush x:Key="TileBrush1" Color="#C9B6FF" />

@@ -179,7 +179,7 @@ internal static class ThemeManager
     private static void FillInFromOthers()
     {
         ResourceDictionary resources = Application.Current.Resources;
-        foreach ((string key, string source) in new[] { ("FigureFontFamily", "DisplayFontFamily"), ("MediaArtRadius", "CardRadius") })
+        foreach ((string key, string source) in new[] { ("FigureFontFamily", "DisplayFontFamily"), ("MediaArtRadius", "CardRadius"), ("PillFontFamily", "UiFontFamily") })
         {
             resources.Remove(key);
             if (Application.Current.TryFindResource(key) is null)
@@ -428,7 +428,7 @@ internal static class ThemeManager
         _ when name.EndsWith("FontWeight", StringComparison.Ordinal) => typeof(FontWeight),
         _ when name.EndsWith("FontSize", StringComparison.Ordinal) || name.StartsWith("MediaWash", StringComparison.Ordinal) || name is "MediaArtSize" or "MediaBarHeight" or "HomeGap" => typeof(double),
         "MediaTilePadding" => typeof(Thickness),
-        "HomeAsList" or "HomeStatusStrip" => typeof(bool),
+        "HomeAsList" or "HomeStatusStrip" or "TabNames" or "PillGlyphs" => typeof(bool),
         "MediaArtTransform" => typeof(Transform),
         _ when name.EndsWith("Brush", StringComparison.Ordinal) => typeof(Brush),
         _ when name.EndsWith("FontFamily", StringComparison.Ordinal) => typeof(FontFamily),

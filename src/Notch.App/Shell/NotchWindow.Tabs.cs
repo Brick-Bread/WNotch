@@ -92,5 +92,8 @@ public partial class NotchWindow
         {
             TabHome.IsChecked = true;
         }
+
+        // Another set of tabs may fit another way, and the rail and Home's height follow them.
+        ApplyNavigation();
     }
 }

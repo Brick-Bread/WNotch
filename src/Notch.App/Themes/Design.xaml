@@ -66,6 +66,13 @@
     <SolidColorBrush x:Key="MediaArtShadowBrush" Color="#00000000" />
     <SolidColorBrush x:Key="IslandPatternBrush" Color="#00000000" />
     <sys:Double x:Key="HomeGap">14</sys:Double>
+    <!-- The closed pill: its text's size, the corners of the artwork in it, and whether its segments have icons. Its font
+         (PillFontFamily) is the text font unless a look sets it. -->
+    <sys:Double x:Key="PillFontSize">11.5</sys:Double>
+    <CornerRadius x:Key="PillArtRadius">10</CornerRadius>
+    <sys:Boolean x:Key="PillGlyphs">True</sys:Boolean>
+    <!-- The tabs along the top are names rather than icons, where they fit. -->
+    <sys:Boolean x:Key="TabNames">False</sys:Boolean>
     <sys:Boolean x:Key="HomeAsList">False</sys:Boolean>
     <sys:Boolean x:Key="HomeStatusStrip">False</sys:Boolean>
 </ResourceDictionary>

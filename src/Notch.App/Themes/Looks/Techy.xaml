@@ -30,6 +30,9 @@
     <sys:Double x:Key="MediaBarHeight">2</sys:Double>
     <Thickness x:Key="MediaTilePadding">12,11</Thickness>
     <sys:Double x:Key="HomeGap">6</sys:Double>
+    <FontFamily x:Key="PillFontFamily">/Assets/Fonts/#Geist Mono, Cascadia Mono, Consolas</FontFamily>
+    <sys:Double x:Key="PillFontSize">11</sys:Double>
+    <CornerRadius x:Key="PillArtRadius">4</CornerRadius>
     <sys:Boolean x:Key="HomeStatusStrip">True</sys:Boolean>
 
     <Style x:Key="CardLabel" TargetType="TextBlock">

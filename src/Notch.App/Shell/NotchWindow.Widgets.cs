@@ -15,7 +15,7 @@ namespace Notch.App.Shell;
 // The timer and calendar cards on Home, and the Stats tab.
 public partial class NotchWindow
 {
-    private const string TimerActivityId = "timer";
+    private const string TimerActivityId = Notch.Core.Shell.PillCentre.TimerId;
     private const string PomodoroNoticeId = "timer.phase";
     private const string TimerGlyph = "";
     private const string TimerEntryHint = "Timer: 12, 1:30, 90s, 1h20m";

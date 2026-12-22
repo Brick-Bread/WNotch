@@ -54,7 +54,7 @@
 
             <!-- The pill: what it is on the left (an agent's logo, album art or a glyph), a line of text in the
                  middle that scrolls when it is too long, and the state on the right. Filled in by Refresh. -->
-            <Grid x:Name="CompactLayer" Margin="8,0,12,0" Opacity="0" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
+            <Grid x:Name="CompactLayer" Margin="8,0,12,0" TextElement.FontFamily="{DynamicResource PillFontFamily}" Opacity="0" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
                 <Grid.RenderTransform>
                     <ScaleTransform x:Name="CompactScale" />
                 </Grid.RenderTransform>
@@ -79,8 +79,8 @@
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                     <Path x:Name="CompactLogo" Width="14" Height="14" Stretch="Uniform" Fill="{DynamicResource TextBrush}"
                           HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
-                    <!-- Round, as the pill's ends are. -->
-                    <Border x:Name="CompactArt" CornerRadius="10" Visibility="Collapsed" />
+                    <!-- Round, as the pill's ends are, unless the look has it otherwise. -->
+                    <Border x:Name="CompactArt" CornerRadius="{DynamicResource PillArtRadius}" Visibility="Collapsed" />
                 </Grid>
 
                 <shell:Marquee x:Name="CompactText" Grid.Column="2" Margin="9,0,10,0" VerticalAlignment="Center">
@@ -116,7 +116,7 @@
                     </StackPanel>
                     <TextBlock x:Name="CompactStateGlyph" FontFamily="{DynamicResource IconFont}" FontSize="11"
                                Margin="0,0,5,0" VerticalAlignment="Center" Visibility="Collapsed" />
-                    <TextBlock x:Name="CompactDetail" VerticalAlignment="Center" FontSize="11.5" FontWeight="SemiBold"
+                    <TextBlock x:Name="CompactDetail" VerticalAlignment="Center" FontSize="{DynamicResource PillFontSize}" FontWeight="SemiBold"
                                Foreground="{DynamicResource SecondaryTextBrush}" MaxWidth="130" TextTrimming="CharacterEllipsis" />
                     <ProgressBar x:Name="CompactProgress" Width="84" Height="5" Maximum="1" VerticalAlignment="Center"
                                  Foreground="{DynamicResource TextBrush}" Background="{DynamicResource TrackBrush}" />
@@ -159,11 +159,19 @@
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
+                <!-- The side rail, when that is how the pages are switched, and the pages beside it. -->
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
 
-                <!-- The tabs, then the edit and settings buttons: a floating dock centred at the bottom (the default) or a
-                     row along the top. ApplyNavigation moves and restyles it; Grid.Row 0 is the top, 2 the bottom. -->
-                <Border x:Name="NavBar" Grid.Row="2" Panel.ZIndex="1">
+                <!-- The tabs, then the edit and settings buttons: a row along the top, a floating dock at the bottom, a rail
+                     down the left side, or dots along the bottom. ApplyNavigation moves and restyles it. -->
+                <Border x:Name="NavBar" Grid.Row="2" Grid.ColumnSpan="2" Panel.ZIndex="1">
                     <DockPanel x:Name="NavRow" LastChildFill="False">
+                        <!-- The page showing, by name: only beside the dots, which do not say. -->
+                        <TextBlock x:Name="NavTitle" DockPanel.Dock="Left" Width="64" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SecondaryTextBrush}" Visibility="Collapsed" />
                         <Button x:Name="OpenSettingsButton" DockPanel.Dock="Right" Style="{DynamicResource IconButton}"
                                 VerticalAlignment="Center" Width="24" Height="24" FontSize="13"
                                 Foreground="{DynamicResource SecondaryTextBrush}" Content="&#xE713;" ToolTip="Settings" />
@@ -192,7 +200,7 @@
                 <!-- Home: the widgets the user chose, in rows of one or two. Laid out in code (NotchWindow.Home.cs).
                      Beneath the tab row: its scroller reaches up over the tabs for the media card's wash, and a
                      scroller takes every click on it, so the tabs and buttons must be above it to be clicked. -->
-                <Grid x:Name="HomePanel" Grid.Row="1" Margin="0,16,0,0" Panel.ZIndex="-1">
+                <Grid x:Name="HomePanel" Grid.Row="1" Grid.Column="1" Margin="0,16,0,0" Panel.ZIndex="-1">
                     <!-- Scrolls (wheel only) once the notch has grown as tall as it may. -->
                     <ScrollViewer x:Name="HomeScroll" VerticalScrollBarVisibility="Hidden" Focusable="False">
                         <StackPanel>
@@ -418,7 +426,7 @@
                 </Grid>
 
                 <!-- Terminal -->
-                <Grid x:Name="TerminalPanel" Grid.Row="1" Margin="0,12,0,0" Visibility="Collapsed">
+                <Grid x:Name="TerminalPanel" Grid.Row="1" Grid.Column="1" Margin="0,12,0,0" Visibility="Collapsed">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
@@ -557,7 +565,7 @@
                 </Grid>
 
                 <!-- Stats -->
-                <UniformGrid x:Name="StatsPanel" Grid.Row="1" Margin="-6,10,-6,0" Columns="3" Rows="2"
+                <UniformGrid x:Name="StatsPanel" Grid.Row="1" Grid.Column="1" Margin="-6,10,-6,0" Columns="3" Rows="2"
                              Visibility="Collapsed">
                     <Border Style="{DynamicResource Card}" Margin="6">
                         <DockPanel>
@@ -605,7 +613,7 @@
                 </UniformGrid>
 
                 <!-- Shelf: files dragged onto the notch, six to a row, to drag out again. Scrolls (wheel only) past three rows. -->
-                <Grid x:Name="ShelfPanel" Grid.Row="1" Margin="0,10,0,0" Visibility="Collapsed">
+                <Grid x:Name="ShelfPanel" Grid.Row="1" Grid.Column="1" Margin="0,10,0,0" Visibility="Collapsed">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
@@ -664,7 +672,7 @@
                 </Grid>
 
                 <!-- Command palette: type to find something to do. Opened by its own hotkey; it has no tab button. -->
-                <Grid x:Name="PalettePanel" Grid.Row="1" Margin="0,10,0,0" Visibility="Collapsed">
+                <Grid x:Name="PalettePanel" Grid.Row="1" Grid.Column="1" Margin="0,10,0,0" Visibility="Collapsed">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
@@ -702,7 +710,7 @@
                 </Grid>
 
                 <!-- Clipboard: what was copied lately. Click a row to copy it again. -->
-                <Grid x:Name="ClipboardPanel" Grid.Row="1" Margin="0,10,0,0" Visibility="Collapsed">
+                <Grid x:Name="ClipboardPanel" Grid.Row="1" Grid.Column="1" Margin="0,10,0,0" Visibility="Collapsed">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
@@ -774,7 +782,7 @@
                 </Grid>
 
                 <!-- Plugins: one card per PluginCard, three to a row. Scrolls (wheel only) past three rows. -->
-                <ScrollViewer x:Name="PluginsPanel" Grid.Row="1" Margin="-6,10,-6,0" Visibility="Collapsed"
+                <ScrollViewer x:Name="PluginsPanel" Grid.Row="1" Grid.Column="1" Margin="-6,10,-6,0" Visibility="Collapsed"
                               VerticalScrollBarVisibility="Hidden" Focusable="False">
                     <ItemsControl x:Name="PluginCards">
                         <ItemsControl.ItemsPanel>
@@ -805,7 +813,7 @@
                 </ScrollViewer>
 
                 <!-- A plugin's page: figures on top, a console below. Its tab button is added in code. -->
-                <Grid x:Name="PagePanel" Grid.Row="1" Margin="0,10,0,0" Visibility="Collapsed">
+                <Grid x:Name="PagePanel" Grid.Row="1" Grid.Column="1" Margin="0,10,0,0" Visibility="Collapsed">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
