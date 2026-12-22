@@ -11,4 +11,19 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
+  <!-- A self-contained copy of .NET brings files only debuggers and crash dumps use, several MB of the download.
+       They are taken out of the runtime's file list rather than deleted after publishing: the program's
+       .deps.json names every runtime file, and the host refuses to start when a native one it names is missing. -->
+  <Target Name="DropDebuggerOnlyRuntimeFiles" AfterTargets="ResolveRuntimePackAssets" Condition="'$(SelfContained)' == 'true'">
+    <ItemGroup>
+      <_DebuggerOnlyRuntimeFile Include="@(RuntimePackAsset)"
+                                Condition="'%(Filename)%(Extension)' == 'createdump.exe'
+                                           or '%(Filename)%(Extension)' == 'mscordbi.dll'
+                                           or '%(Filename)%(Extension)' == 'Microsoft.DiaSymReader.Native.amd64.dll'
+                                           or $([System.String]::Copy('%(Filename)%(Extension)').StartsWith('mscordaccore'))" />
+      <RuntimePackAsset Remove="@(_DebuggerOnlyRuntimeFile)" />
+      <ReferenceCopyLocalPaths Remove="@(_DebuggerOnlyRuntimeFile)" />
+    </ItemGroup>
+  </Target>
+
 </Project>

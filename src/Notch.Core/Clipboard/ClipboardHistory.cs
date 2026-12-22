@@ -60,12 +60,22 @@ public sealed class ClipboardHistory
     public const int MaxImageBytes = 4 * 1024 * 1024;
     public const int MaxFiles = 50;
 
+    /// <summary>The most the unpinned history may hold, pictures and text together, before the oldest goes.</summary>
+    public const long DefaultMaxTotalBytes = 64L * 1024 * 1024;
+
     private readonly object _gate = new();
     private readonly List<ClipboardItem> _items = [];
     private readonly int _capacity;
+    private readonly long _maxTotalBytes;
     private long _nextId = 1;
 
-    public ClipboardHistory(int capacity = DefaultCapacity) => _capacity = Math.Max(1, capacity);
+    /// <param name="capacity">How many unpinned items are kept.</param>
+    /// <param name="maxTotalBytes">How much they may hold together; a few large pictures go before fifty small ones would.</param>
+    public ClipboardHistory(int capacity = DefaultCapacity, long maxTotalBytes = DefaultMaxTotalBytes)
+    {
+        _capacity = Math.Max(1, capacity);
+        _maxTotalBytes = Math.Max(1, maxTotalBytes);
+    }
 
     /// <summary>Raised on whichever thread changed the history.</summary>
     public event Action? Changed;
@@ -204,15 +214,37 @@ public sealed class ClipboardHistory
         return stored;
     }
 
-    /// <summary>Drops the oldest unpinned items beyond the capacity.</summary>
+    /// <summary>
+    /// Drops the oldest unpinned items beyond the capacity, then while the unpinned ones hold more than the byte
+    /// limit, but never the newest one: what was just copied stays, however large.
+    /// </summary>
     private void Trim()
     {
-        while (_items.Count(i => !i.Pinned) > _capacity)
+        int count = 0;
+        long bytes = 0;
+        foreach (ClipboardItem item in _items)
+        {
+            if (!item.Pinned)
+            {
+                count++;
+                bytes += SizeOf(item);
+            }
+        }
+
+        while (count > _capacity || (bytes > _maxTotalBytes && count > 1))
         {
             ClipboardItem oldest = _items.Where(i => !i.Pinned).OrderBy(i => i.CopiedAt).ThenBy(i => i.Id).First();
             _items.Remove(oldest);
+            count--;
+            bytes -= SizeOf(oldest);
         }
     }
+
+    /// <summary>Roughly what an item holds in memory: its picture's bytes, or its text's characters.</summary>
+    internal static long SizeOf(ClipboardItem item) =>
+        (item.Image?.LongLength ?? 0)
+        + (2L * (item.Text?.Length ?? 0))
+        + (item.Files?.Sum(f => 2L * f.Length) ?? 0);
 
     private static bool Matches(ClipboardItem item, string needle) => item.Kind switch
     {

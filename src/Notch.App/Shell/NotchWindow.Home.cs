@@ -70,11 +70,40 @@ public partial class NotchWindow
 
         _homeTick.Tick += (_, _) => TickHome();
         _pluginWidgets.Changed += OnPluginWidgetsChanged;
+
+        // A widget that grew or shrank on its own (a row added, an item ticked) has Home measured again. Both sit in
+        // scrollers, which give them all the height they ask for, so their size is what they need.
+        ((FrameworkElement)HomeScroll.Content).SizeChanged += (_, e) => HomeResized(e);
+        HomeSheetBody.SizeChanged += (_, e) => HomeResized(e);
         LayoutHome();
     }
 
+    private void HomeResized(SizeChangedEventArgs e)
+    {
+        if (e.HeightChanged && _expanded && _tab == NotchTab.Home)
+        {
+            InvalidateHomeHeight();
+            Refresh();
+        }
+    }
+
+    /// <summary>Home's height as last measured; null when something on it changed since.</summary>
+    private double? _homeHeight;
+
+    /// <summary>A change on Home came while the island was moving; it is laid out once the island is at rest.</summary>
+    private bool _homeContentPending;
+
+    /// <summary>Has Home measured again the next time its height is asked for.</summary>
+    private void InvalidateHomeHeight() => _homeHeight = null;
+
+    /// <summary>
+    /// The open island's height on the Home tab. Measuring it is a layout pass, so it is kept until something on Home
+    /// changes, rather than run for every refresh.
+    /// </summary>
+    private double HomeHeight() => _homeHeight ??= MeasureHomeHeight();
+
     /// <summary>The open island's height on the Home tab: its content measured at the width it has, plus the margins, up to the most it may grow to.</summary>
-    private double HomeHeight()
+    private double MeasureHomeHeight()
     {
         double width = OpenWidth - 36;
 
@@ -99,6 +128,52 @@ public partial class NotchWindow
         HomeScroll.Margin = new Thickness(-spill, -spill, -spill, 0);
         ((FrameworkElement)HomeScroll.Content).Margin = new Thickness(spill, spill, spill, 0);
         return Math.Min(height, limit);
+    }
+
+    // The media card's wash is baked at a quarter of its size, which its blur loses nothing to, and stretched back up.
+    private const int WashBakeScale = 4;
+    private const double WashBlur = 40;
+
+    /// <summary>
+    /// Bakes the media card's wash from the artwork: blurred, with its soft round edge, as one small picture, made once
+    /// per song (and per look, whose wash may be another size). A live blur this large was drawn again on the processor
+    /// for every frame the card was on screen.
+    /// </summary>
+    private void BakeMediaWash()
+    {
+        if (MediaArt.Background is not Brush art)
+        {
+            MediaWash.Background = null;
+            return;
+        }
+
+        double width = TryFindResource("MediaWashWidth") is double w ? w : 340;
+        double height = TryFindResource("MediaWashHeight") is double h ? h : 240;
+        int pixelWidth = Math.Max(1, (int)Math.Ceiling(width / WashBakeScale));
+        int pixelHeight = Math.Max(1, (int)Math.Ceiling(height / WashBakeScale));
+
+        // The same as the wash used to be live, at the smaller scale: the art, faded out towards the edges, blurred.
+        var mask = new RadialGradientBrush();
+        mask.GradientStops.Add(new GradientStop(Color.FromArgb(0xFF, 0, 0, 0), 0));
+        mask.GradientStops.Add(new GradientStop(Color.FromArgb(0x66, 0, 0, 0), 0.45));
+        mask.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0, 0, 0), 1));
+        var source = new Border
+        {
+            Width = pixelWidth,
+            Height = pixelHeight,
+            Background = art,
+            OpacityMask = mask,
+            Effect = new System.Windows.Media.Effects.BlurEffect { Radius = WashBlur / WashBakeScale },
+        };
+        source.Measure(new Size(pixelWidth, pixelHeight));
+        source.Arrange(new Rect(0, 0, pixelWidth, pixelHeight));
+
+        var baked = new System.Windows.Media.Imaging.RenderTargetBitmap(pixelWidth, pixelHeight, 96, 96, PixelFormats.Pbgra32);
+        baked.Render(source);
+        baked.Freeze();
+        var brush = new ImageBrush(baked) { Stretch = Stretch.Fill };
+        brush.Freeze();
+        MediaWash.Background = brush;
     }
 
     /// <summary>Builds the rows again from the widget list: after the list changed, or a widget got or lost something to show.</summary>
@@ -163,6 +238,7 @@ public partial class NotchWindow
         HomeEditBar.Visibility = _homeEditing ? Visibility.Visible : Visibility.Collapsed;
         HomeEditBar.Margin = new Thickness(0, tiles.Count == 0 ? 0 : HomeRowGap, 0, 0);
         UpdateStatsTimer();
+        InvalidateHomeHeight();
         Refresh();
     }
 
@@ -194,6 +270,15 @@ public partial class NotchWindow
             return;
         }
 
+        // Laying Home out again while the island moves would take frames from it; it is done once it is at rest.
+        if (_animator.IsRunning)
+        {
+            _homeContentPending = true;
+            return;
+        }
+
+        InvalidateHomeHeight();
+
         foreach (HomeView view in _homeViews.Values)
         {
             view.UpdateChrome(_homeEditing);
@@ -223,16 +308,25 @@ public partial class NotchWindow
     private void UpdateHomeTick()
     {
         bool run = _expanded && _tab == NotchTab.Home;
-
-        // Plugins may stop updating their widgets while Home cannot be seen.
-        _pluginWidgets.SetVisible(run);
         if (run && !_homeTick.IsEnabled)
         {
             _homeTick.Start();
-            TickHome();
+
+            // Plugins are told Home shows, and the widgets get their first tick (a feed or the weather may fetch,
+            // and what they show change), once the island has opened: not in the frames of its growth.
+            WhenShapeSettled(() =>
+            {
+                if (_expanded && _tab == NotchTab.Home)
+                {
+                    _pluginWidgets.SetVisible(true);
+                    TickHome();
+                }
+            });
         }
         else if (!run)
         {
+            // Plugins may stop updating their widgets while Home cannot be seen.
+            _pluginWidgets.SetVisible(false);
             _homeTick.Stop();
         }
     }
@@ -452,6 +546,7 @@ public partial class NotchWindow
         HomeSheetCancel.Content = canSave ? "Cancel" : "Close";
         HomeSheet.Visibility = Visibility.Visible;
         HomeScroll.Visibility = Visibility.Collapsed;
+        InvalidateHomeHeight();
         Refresh();
     }
 

@@ -22,6 +22,7 @@ internal sealed class TerminalController : IDisposable
     private readonly Dispatcher _dispatcher;
     private readonly AgentHookServer _hookServer = new();
     private readonly DispatcherTimer _quietTimer = new() { Interval = TimeSpan.FromSeconds(5) };
+    private readonly DispatcherTimer _releaseTimer = new() { Interval = TimeSpan.FromMinutes(3) };
     private readonly Dictionary<string, PendingOutput> _pendingOutput = [];
     private readonly string _hookExecutable = Path.Combine(AppContext.BaseDirectory, "Notch.Hook.exe");
     private readonly string _claudeSettingsFile;
@@ -40,8 +41,10 @@ internal sealed class TerminalController : IDisposable
         _hookServer.EventReceived += (sessionId, eventName) =>
             _dispatcher.BeginInvoke(() => Find(sessionId)?.Agent.OnHookEvent(eventName));
 
+        // Only a working agent can go quiet, so the timer runs only while one is working.
         _quietTimer.Tick += (_, _) => CheckForStalledAgents();
-        _quietTimer.Start();
+        Sessions.CollectionChanged += (_, _) => UpdateQuietTimer();
+        _releaseTimer.Tick += (_, _) => ReleaseIfIdle();
 
         _claudeSettingsFile = Path.Combine(
             Notch.Core.Settings.DataFolders.Local, "claude-hooks.json");
@@ -62,10 +65,16 @@ internal sealed class TerminalController : IDisposable
         get => _isViewing;
         set
         {
+            bool changed = _isViewing != value;
             _isViewing = value;
             if (value)
             {
                 Active?.Agent.OnViewed();
+            }
+
+            if (changed)
+            {
+                UpdateBridgeVisibility();
             }
         }
     }
@@ -73,6 +82,10 @@ internal sealed class TerminalController : IDisposable
     public async Task OpenAsync(TerminalProfile profile, string folder)
     {
         await Bridge.InitializeAsync();
+
+        // Woken up if it was frozen for having no sessions, before the page is asked to make one.
+        _releaseTimer.Stop();
+        Bridge.SetHidden(!_isViewing, suspend: false);
 
         var session = new TerminalSession(profile, folder);
         session.Agent.Changed += () => OnAgentChanged(session);
@@ -117,11 +130,13 @@ internal sealed class TerminalController : IDisposable
         }
 
         PublishAgents();
+        UpdateBridgeVisibility();
     }
 
     public void Dispose()
     {
         _quietTimer.Stop();
+        _releaseTimer.Stop();
         _hookServer.Dispose();
         foreach (TerminalSession session in Sessions)
         {
@@ -130,6 +145,35 @@ internal sealed class TerminalController : IDisposable
     }
 
     private TerminalSession? Find(string id) => Sessions.FirstOrDefault(s => s.Id == id);
+
+    /// <summary>
+    /// The WebView2 holds 150 MB or more once it has been used. Out of sight it is asked to use less; with
+    /// no sessions it is frozen too, and after a few minutes like that it is closed, to be made again for
+    /// the next session.
+    /// </summary>
+    private void UpdateBridgeVisibility()
+    {
+        bool idle = Sessions.Count == 0;
+        Bridge.SetHidden(!_isViewing, suspend: idle);
+        if (!_isViewing && idle)
+        {
+            _releaseTimer.Stop();
+            _releaseTimer.Start();
+        }
+        else
+        {
+            _releaseTimer.Stop();
+        }
+    }
+
+    private void ReleaseIfIdle()
+    {
+        _releaseTimer.Stop();
+        if (!_isViewing && Sessions.Count == 0)
+        {
+            Bridge.Release();
+        }
+    }
 
     /// <summary>
     /// opencode's plugin runs in a background service that does not carry Notch's session variables,
@@ -304,6 +348,7 @@ internal sealed class TerminalController : IDisposable
 
     private void OnAgentChanged(TerminalSession session)
     {
+        UpdateQuietTimer();
         if (session.Agent.State == AgentState.Done && IsViewing && ReferenceEquals(Active, session))
         {
             session.Agent.OnViewed();
@@ -335,6 +380,29 @@ internal sealed class TerminalController : IDisposable
                 session.FolderName,
                 AgentSource.Notch));
         }
+    }
+
+    /// <summary>Runs the quiet check while some session's agent is working, and stops it otherwise.</summary>
+    private void UpdateQuietTimer()
+    {
+        // An agent's state may change on a reader thread; the timer and the list belong to the UI thread.
+        if (!_dispatcher.CheckAccess())
+        {
+            _dispatcher.BeginInvoke(UpdateQuietTimer);
+            return;
+        }
+
+        bool working = false;
+        foreach (TerminalSession session in Sessions)
+        {
+            if (session.Agent.State == AgentState.Working)
+            {
+                working = true;
+                break;
+            }
+        }
+
+        _quietTimer.IsEnabled = working;
     }
 
     private void CheckForStalledAgents()

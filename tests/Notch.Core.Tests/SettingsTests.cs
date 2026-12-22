@@ -31,6 +31,30 @@ public class SettingsTests
     }
 
     [Fact]
+    public void Settings_are_read_and_written_as_reflection_would()
+    {
+        WithStore(store =>
+        {
+            var settings = new AppSettings { DisplayIndex = 1, EnabledPlugins = ["a", "b"], GlowIntensity = 140 };
+            settings.TimerPresets = [new TimerPreset("Tea", 180)];
+            settings.HomeWidgets[0].SetSize(WidgetSize.Large);
+            store.Save(settings);
+
+            var plain = new System.Text.Json.JsonSerializerOptions { WriteIndented = true };
+            string text = File.ReadAllText(store.FilePath);
+            Assert.Equal(System.Text.Json.JsonSerializer.Serialize(settings, plain), text);
+            Assert.Equal(text, System.Text.Json.JsonSerializer.Serialize(store.Load(), plain));
+
+            // Settings from an older version lack the newer keys, which must take their defaults.
+            File.WriteAllText(store.FilePath, "{ \"HomeWidgets\": [{ \"Kind\": \"clock\" }], \"Pages\": [{ \"Key\": \"home\" }] }");
+            AppSettings old = store.Load();
+            Assert.True(old.Pages[0].Shown);
+            Assert.NotEqual("", old.HomeWidgets[0].Id);
+            Assert.Equal(new AppSettings().OpenHotkey, old.OpenHotkey);
+        });
+    }
+
+    [Fact]
     public void Look_defaults_to_classic_with_blur_and_is_saved_by_name()
     {
         WithStore(store =>

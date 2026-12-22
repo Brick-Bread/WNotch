@@ -1,4 +1,5 @@
 using System.Management;
+using System.Runtime.InteropServices;
 using Notch.Core.Agents;
 
 namespace Notch.Platform.Agents;
@@ -12,6 +13,16 @@ public sealed class ProcessScanner
 {
     private readonly Dictionary<int, Detail> _details = [];
 
+    // Kept between scans, which run every few seconds over a few hundred programs, so a scan that finds what the
+    // last one did allocates little: the table and lookups are reused, and so are names and snapshots that did not change.
+    private readonly List<(int Pid, int Parent, string Name)> _table = [];
+    private readonly Dictionary<int, (int Pid, int Parent, string Name)> _live = [];
+    private readonly List<int> _needed = [];
+    private Dictionary<int, string> _names = [];
+    private Dictionary<int, string> _nextNames = [];
+    private Dictionary<int, ProcessSnapshot> _snapshots = [];
+    private Dictionary<int, ProcessSnapshot> _nextSnapshots = [];
+
     /// <summary>The running programs, or an empty list when Windows would not say.</summary>
     public IReadOnlyList<ProcessSnapshot> Scan()
     {
@@ -22,28 +33,60 @@ public sealed class ProcessScanner
         }
 
         // Forget programs that have gone, and ones whose id was reused by something else.
-        var live = table.ToDictionary(p => p.Pid, p => p);
-        foreach (int pid in _details.Keys.ToArray())
+        Dictionary<int, (int Pid, int Parent, string Name)> live = _live;
+        live.Clear();
+        foreach ((int Pid, int Parent, string Name) process in table)
         {
-            if (!live.TryGetValue(pid, out var current) || current.Parent != _details[pid].Parent || !current.Name.Equals(_details[pid].Name, StringComparison.OrdinalIgnoreCase))
+            live[process.Pid] = process;
+        }
+
+        foreach ((int pid, Detail detail) in _details)
+        {
+            // Removing while going through the dictionary is allowed; it is what keeps this from copying the keys.
+            if (!live.TryGetValue(pid, out var current) || current.Parent != detail.Parent || !current.Name.Equals(detail.Name, StringComparison.OrdinalIgnoreCase))
             {
                 _details.Remove(pid);
             }
         }
 
-        int[] needed = [.. table
-            .Where(p => !_details.ContainsKey(p.Pid) && (AgentCatalog.IsAgentProgram(p.Name) || AgentCatalog.IsRuntime(p.Name) || AppSessions.IsAppProgram(p.Name) || OpenChamber.IsProgram(p.Name)))
-            .Select(p => p.Pid)];
-        if (needed.Length > 0)
+        _needed.Clear();
+        foreach ((int pid, int _, string name) in table)
         {
-            Fetch(needed, live);
+            if (!_details.ContainsKey(pid) && (AgentCatalog.IsAgentProgram(name) || AgentCatalog.IsRuntime(name) || AppSessions.IsAppProgram(name) || OpenChamber.IsProgram(name)))
+            {
+                _needed.Add(pid);
+            }
         }
 
-        return [.. table.Select(p =>
+        if (_needed.Count > 0)
         {
-            _details.TryGetValue(p.Pid, out Detail? detail);
-            return new ProcessSnapshot(p.Pid, p.Parent, p.Name, detail?.CommandLine, detail?.Path, detail?.StartedAt, detail?.WorkingDirectory);
-        })];
+            Fetch([.. _needed], live);
+        }
+
+        // Snapshots are records nobody changes, so one that would come out the same is handed out again.
+        var result = new ProcessSnapshot[table.Count];
+        _nextSnapshots.Clear();
+        for (int i = 0; i < table.Count; i++)
+        {
+            (int pid, int parent, string name) = table[i];
+            _details.TryGetValue(pid, out Detail? detail);
+            if (!_snapshots.TryGetValue(pid, out ProcessSnapshot? snapshot)
+                || snapshot.ParentPid != parent
+                || !ReferenceEquals(snapshot.Name, name)
+                || snapshot.CommandLine != detail?.CommandLine
+                || snapshot.ExecutablePath != detail?.Path
+                || snapshot.StartedAt != detail?.StartedAt
+                || snapshot.WorkingDirectory != detail?.WorkingDirectory)
+            {
+                snapshot = new ProcessSnapshot(pid, parent, name, detail?.CommandLine, detail?.Path, detail?.StartedAt, detail?.WorkingDirectory);
+            }
+
+            result[i] = snapshot;
+            _nextSnapshots[pid] = snapshot;
+        }
+
+        (_snapshots, _nextSnapshots) = (_nextSnapshots, _snapshots);
+        return result;
     }
 
     private void Fetch(int[] pids, Dictionary<int, (int Pid, int Parent, string Name)> live)
@@ -92,9 +135,10 @@ public sealed class ProcessScanner
         }
     }
 
-    private static unsafe List<(int Pid, int Parent, string Name)> ReadTable()
+    private unsafe List<(int Pid, int Parent, string Name)> ReadTable()
     {
-        var result = new List<(int, int, string)>();
+        List<(int Pid, int Parent, string Name)> result = _table;
+        result.Clear();
         nint snapshot = ProcessNative.CreateToolhelp32Snapshot(ProcessNative.TH32CS_SNAPPROCESS, 0);
         if (snapshot is 0 or -1)
         {
@@ -104,11 +148,22 @@ public sealed class ProcessScanner
         try
         {
             var entry = new ProcessNative.PROCESSENTRY32W { dwSize = (uint)sizeof(ProcessNative.PROCESSENTRY32W) };
+            _nextNames.Clear();
             for (bool ok = ProcessNative.Process32First(snapshot, ref entry); ok; ok = ProcessNative.Process32Next(snapshot, ref entry))
             {
-                string name = new((char*)entry.szExeFile);
-                result.Add(((int)entry.th32ProcessID, (int)entry.th32ParentProcessID, name));
+                // The same program under the same id keeps the name string it had at the last scan.
+                int pid = (int)entry.th32ProcessID;
+                ReadOnlySpan<char> exe = MemoryMarshal.CreateReadOnlySpanFromNullTerminated((char*)entry.szExeFile);
+                if (!_names.TryGetValue(pid, out string? name) || !exe.SequenceEqual(name))
+                {
+                    name = new string(exe);
+                }
+
+                _nextNames[pid] = name;
+                result.Add((pid, (int)entry.th32ParentProcessID, name));
             }
+
+            (_names, _nextNames) = (_nextNames, _names);
         }
         finally
         {

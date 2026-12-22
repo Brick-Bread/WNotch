@@ -22,11 +22,21 @@ public partial class NotchWindow
 
     private PillEffect _effectRunning = PillEffect.None;
 
+    /// <summary>
+    /// Plays the Shake and Glint effects again every few seconds. They move for well under a second of each round;
+    /// a looping animation would keep ticking through the stillness in between.
+    /// </summary>
+    private readonly System.Windows.Threading.DispatcherTimer _effectTimer = new();
+
+    /// <summary>What the effect timer plays each time it fires.</summary>
+    private Action? _effectRound;
+
     /// <summary>The plugin view in the pill, and the function it was made with, so it is built again only for a new one.</summary>
     private (string Id, Func<object> View)? _pillViewMade;
 
     private void InitializePillMotion()
     {
+        _effectTimer.Tick += (_, _) => _effectRound?.Invoke();
         var group = new TransformGroup();
         group.Children.Add(_centreScale);
         group.Children.Add(_centreShift);
@@ -173,6 +183,8 @@ public partial class NotchWindow
         }
 
         _effectRunning = effect;
+        _effectTimer.Stop();
+        _effectRound = null;
         _centreBreath.BeginAnimation(ScaleTransform.ScaleXProperty, null);
         _centreBreath.BeginAnimation(ScaleTransform.ScaleYProperty, null);
         _centreBob.BeginAnimation(TranslateTransform.XProperty, null);
@@ -209,23 +221,38 @@ public partial class NotchWindow
 
             case PillEffect.Shake:
                 // A short wiggle, then stillness, every few seconds: noticeable without being a nuisance.
-                var wiggle = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromSeconds(3.2) };
+                var wiggle = new DoubleAnimationUsingKeyFrames();
                 double[] steps = [0, -2.6, 2.6, -2, 1.4, -0.6, 0];
                 for (int i = 0; i < steps.Length; i++)
                 {
                     wiggle.KeyFrames.Add(new EasingDoubleKeyFrame(steps[i], KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(55 * i)), new SineEase()));
                 }
 
-                _centreBob.BeginAnimation(TranslateTransform.XProperty, Loop(wiggle));
+                Timeline.SetDesiredFrameRate(wiggle, LoopFrameRate);
+                wiggle.Freeze();
+                EveryFewSeconds(TimeSpan.FromSeconds(3.2), () => _centreBob.BeginAnimation(TranslateTransform.XProperty, wiggle));
                 break;
 
             case PillEffect.Glint:
-                var pass = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromSeconds(3.6) };
-                pass.KeyFrames.Add(new DiscreteDoubleKeyFrame(-1, KeyTime.FromTimeSpan(TimeSpan.Zero)));
-                pass.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(1.1)), new SineEase { EasingMode = EasingMode.EaseInOut }));
-                pass.KeyFrames.Add(new DiscreteDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(3.6))));
-                CompactSheenShift.BeginAnimation(TranslateTransform.XProperty, Loop(pass));
+                // The band crosses, then waits off the right edge until the next round starts it again from the left.
+                var pass = new DoubleAnimation(-1, 1, TimeSpan.FromSeconds(1.1)) { EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
+                Timeline.SetDesiredFrameRate(pass, LoopFrameRate);
+                pass.Freeze();
+                EveryFewSeconds(TimeSpan.FromSeconds(3.6), () => CompactSheenShift.BeginAnimation(TranslateTransform.XProperty, pass));
                 break;
         }
+    }
+
+    /// <summary>Plays <paramref name="round"/> now and then again every <paramref name="period"/>, until the effect changes.</summary>
+    private void EveryFewSeconds(TimeSpan period, Action round)
+    {
+        if (_effectTimer.Interval != period)
+        {
+            _effectTimer.Interval = period;
+        }
+
+        _effectRound = round;
+        round();
+        _effectTimer.Start();
     }
 }

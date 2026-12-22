@@ -88,6 +88,36 @@ public partial class NotchWindow : Window
     private bool _largeWindow;
     private bool _hiddenForFullscreen;
 
+    /// <summary>The displays as last listed; listing them asks Windows about every monitor, so it waits for a display change.</summary>
+    private IReadOnlyList<DisplayInfo>? _displays;
+
+    /// <summary>Where the window was last put on screen, in physical pixels, so the glass blur need not ask Windows each frame.</summary>
+    private PixelRect _windowBounds;
+
+    /// <summary>A Refresh has been asked for and not yet run; see <see cref="Refresh"/>.</summary>
+    private bool _refreshPending;
+
+    /// <summary>The shape the island was last sent towards, so asking for the same one again does not start the animator.</summary>
+    private Shape? _shapeTarget;
+
+    /// <summary>The glow layers were not sized to the island while it was open; they are on the next frame after it closes.</summary>
+    private bool _glowStale = true;
+
+    /// <summary>The look's rim width (IslandBorderThickness), read once per theme rather than on every frame.</summary>
+    private double _rimThickness;
+
+    /// <summary>What the island's outline was last built for, so the same shape is not built again.</summary>
+    private (double Width, double Height, double Radius, bool RoundTop, bool RoundBottom, double Rim, bool Floating, bool Bottom) _outlineDrawn;
+
+    /// <summary>Counts the housekeeping timer's ticks; the fullscreen check runs on every other one.</summary>
+    private int _housekeepingTicks;
+
+    /// <summary>A housekeeping tick came while the island was moving; it runs once it comes to rest.</summary>
+    private bool _housekeepingDeferred;
+
+    /// <summary>Work put off until the island comes to rest, so it does not take frames from the animation.</summary>
+    private readonly List<Action> _afterSettle = [];
+
     /// <summary>What the pill showed when the notch last opened, and when that was, for a click aimed at the pill.</summary>
     private Activity? _pillAtExpand;
     private DateTime _expandedAt;
@@ -150,7 +180,7 @@ public partial class NotchWindow : Window
         _animator = new NotchAnimator(idle.Width, idle.Height, idle.Radius);
         _animator.Tuning = MotionTuning.For(settings.Motion, settings.AnimationSpeed);
         _animator.Frame += ApplyShape;
-        _animator.Settled += ShrinkWindowWhenClear;
+        _animator.Settled += OnShapeSettled;
         ApplyShape();
 
         // The bridge is the strip between a floating island and the screen edge; it counts as the island.
@@ -179,11 +209,11 @@ public partial class NotchWindow : Window
             }
         };
         _pointerWatch.Tick += (_, _) => WatchPointer();
-        _housekeepingTimer.Tick += (_, _) => Housekeeping();
+        _housekeepingTimer.Tick += (_, _) => Housekeeping(periodic: true);
         _fullscreenRecheck.Tick += (_, _) =>
         {
             _fullscreenRecheck.Stop();
-            Housekeeping();
+            Housekeeping(periodic: false);
         };
 
         // After the animator: laying out Home refreshes the island.
@@ -318,7 +348,7 @@ public partial class NotchWindow : Window
 
     private void OnForegroundChanged()
     {
-        Housekeeping();
+        Housekeeping(periodic: false);
         _fullscreenRecheck.Stop();
         _fullscreenRecheck.Start();
     }
@@ -387,10 +417,14 @@ public partial class NotchWindow : Window
         else if (msg is WM_DISPLAYCHANGE or WM_DPICHANGED)
         {
             // Let WPF finish its own DPI handling before measuring against the new layout.
+            _displays = null;
             Dispatcher.BeginInvoke(Reposition, DispatcherPriority.Background);
         }
         else if (msg == WM_SETTINGCHANGE)
         {
+            // The work area, and with it the taskbar's height, may have changed.
+            _displays = null;
+
             // Windows sends this for many settings, the app theme and the taskbar's size among them.
             if (_settings.Theme == NotchTheme.System)
             {
@@ -415,6 +449,13 @@ public partial class NotchWindow : Window
         UpdatePluginCards();
         RefreshHomeViews();
         ShowPageFigures();
+        BakeMediaWash();
+        InvalidateHomeHeight();
+
+        // The rim is read once per look; draw the outline again with the new one.
+        _rimThickness = TryFindResource("IslandBorderThickness") is Thickness thickness ? thickness.Left : 0;
+        _outlineDrawn = default;
+        ApplyShape();
         Refresh();
     }
 
@@ -434,11 +475,12 @@ public partial class NotchWindow : Window
     public void ApplySettings()
     {
         ThemeManager.Apply(_settings);
+        _displays = null;
         Reposition();
         RegisterOpenHotkey();
         RegisterPaletteHotkey();
         ApplyClipboardSetting();
-        Housekeeping();
+        Housekeeping(periodic: false);
         RefreshCalendar();
         ShowTimerPresets();
         ShowTerminalLaunchers();
@@ -482,10 +524,16 @@ public partial class NotchWindow : Window
     private void Reposition()
     {
         // The saved display may have been unplugged since; fall back to the primary one.
-        IReadOnlyList<DisplayInfo> displays = Displays.GetAll();
+        IReadOnlyList<DisplayInfo> displays = _displays ??= Displays.GetAll();
         DisplayInfo display = (_displayOverride ?? _settings.DisplayIndex) is { } index && index >= 0 && index < displays.Count
             ? displays[index]
-            : Displays.GetPrimary();
+            : displays.FirstOrDefault(d => d.IsPrimary) ?? displays.FirstOrDefault() ?? Displays.GetPrimary();
+        if (display != _display)
+        {
+            // Home's tallest height depends on the display's.
+            InvalidateHomeHeight();
+        }
+
         _display = display;
 
         // An auto-hiding taskbar takes no room from the work area; assume the usual height then.
@@ -524,6 +572,7 @@ public partial class NotchWindow : Window
             OverlayWindow.SetBounds(_hwnd, target);
         }
 
+        _windowBounds = target;
         SyncBackdrop();
     }
 
@@ -556,30 +605,131 @@ public partial class NotchWindow : Window
         ApplyShape();
     }
 
-    private void Housekeeping()
+    /// <param name="periodic">
+    /// The once-a-second tick, rather than a change of foreground window or of settings, which need an answer now.
+    /// </param>
+    private void Housekeeping(bool periodic)
     {
         if (_display is null)
         {
             return;
         }
 
+        // The tick waits for the island to come to rest, so it takes no frames from the animation.
+        // Not while a fullscreen app has it hidden: a hidden window may get no frames, so the animation would never end,
+        // and this tick is what brings the notch back.
+        if (periodic && _animator.IsRunning && !_hiddenForFullscreen)
+        {
+            _housekeepingDeferred = true;
+            return;
+        }
+
+        _housekeepingDeferred = false;
         NoteForegroundWindow();
         TickPluginClocks();
         TickInfoStrip();
 
-        // Not while the user is typing into the notch: then it is the foreground window, by their choice.
-        // Nor in the middle of a drag out of it, which may well end on a fullscreen app.
-        bool fullscreen = _settings.HideInFullscreen && !KeyboardInUse && !_dragOutActive && FullscreenDetector.IsFullscreenAppOn(_display, _hwnd);
-        SetHiddenForFullscreen(fullscreen);
-        if (!fullscreen)
+        // A game coming up is caught at once by the foreground watcher (OnForegroundChanged); the tick only has to
+        // catch one that went fullscreen later, so every other second is enough.
+        if (!periodic || _housekeepingTicks++ % 2 == 0)
+        {
+            // Not while the user is typing into the notch: then it is the foreground window, by their choice.
+            // Nor in the middle of a drag out of it, which may well end on a fullscreen app.
+            bool fullscreen = _settings.HideInFullscreen && !KeyboardInUse && !_dragOutActive && FullscreenDetector.IsFullscreenAppOn(_display, _hwnd);
+            SetHiddenForFullscreen(fullscreen);
+        }
+
+        if (!_hiddenForFullscreen && SomethingAbove())
         {
             OverlayWindow.BringToTop(_hwnd);
+            _backdrop.Restack(_hwnd);
         }
 
         // Catches a shrink that was put off because the pointer was resting on the pill.
         if (!_animator.IsRunning)
         {
             ShrinkWindowWhenClear();
+        }
+    }
+
+    /// <summary>
+    /// Whether a visible window has come above the notch's: another always-on-top window, or the taskbar after a
+    /// click on it. Moving the window to the top when nothing is above it would only cost Windows a z-order change.
+    /// </summary>
+    private bool SomethingAbove()
+    {
+        nint above = GetWindow(_hwnd, GW_HWNDPREV);
+
+        // A window shown above can sit behind many hidden ones (menus, tooltips); a bounded walk is enough.
+        for (int i = 0; above != 0 && i < 256; i++)
+        {
+            if (IsWindowVisible(above))
+            {
+                return true;
+            }
+
+            above = GetWindow(above, GW_HWNDPREV);
+        }
+
+        // The walk ended before the top was reached, so nobody knows: going to the top again is the safe answer.
+        return above != 0;
+    }
+
+    private const uint GW_HWNDPREV = 3;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern nint GetWindow(nint hwnd, uint command);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(nint hwnd);
+
+    /// <summary>The island has come to rest: what was put off while it moved runs now.</summary>
+    private void OnShapeSettled()
+    {
+        ShrinkWindowWhenClear();
+        if (_housekeepingDeferred)
+        {
+            Housekeeping(periodic: true);
+        }
+
+        if (_homeContentPending)
+        {
+            _homeContentPending = false;
+            HomeContentChanged();
+        }
+
+        if (_afterSettle.Count > 0)
+        {
+            Action[] work = [.. _afterSettle];
+            _afterSettle.Clear();
+            foreach (Action action in work)
+            {
+                action();
+            }
+        }
+    }
+
+    /// <summary>Runs <paramref name="action"/> once the island is at rest: now, after this frame, or when the animation ends.</summary>
+    private void WhenShapeSettled(Action action)
+    {
+        if (_animator.IsRunning)
+        {
+            _afterSettle.Add(action);
+        }
+        else
+        {
+            // Asked again then: this may be called just before the island is sent on its way.
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (_animator.IsRunning)
+                {
+                    _afterSettle.Add(action);
+                }
+                else
+                {
+                    action();
+                }
+            }, DispatcherPriority.ContextIdle);
         }
     }
 
@@ -603,12 +753,19 @@ public partial class NotchWindow : Window
             SetExpanded(false);
             Hide();
             SyncBackdrop();
+
+            // A hidden window draws nothing, but the glow's timer and the pill's endless animations would keep
+            // running for it. Refresh starts them again when the notch comes back.
+            _glow.HideNow();
+            StopPillAnimations();
+            RunPillEffect(null);
         }
         else
         {
             // ShowActivated is off, so coming back does not take the keyboard.
             Show();
             Reposition();
+            RefreshNow();
         }
     }
 
@@ -700,6 +857,12 @@ public partial class NotchWindow : Window
         // Entering also cancels a pending close, which matters even when hover-to-open is off.
         if (_settings.ExpandOnHover || _expanded)
         {
+            // The window grows now, during the open delay, rather than in the first frame of opening.
+            if (_settings.ExpandOnHover && !_expanded)
+            {
+                SetLargeWindow(true);
+            }
+
             ScheduleExpanded(true, OpenDelay);
         }
     }
@@ -822,6 +985,9 @@ public partial class NotchWindow : Window
                 _expanded = false;
                 TakeOpenWidth();
                 _expanded = true;
+
+                // Home's widgets may have changed while it was closed, without measuring themselves again.
+                InvalidateHomeHeight();
                 _pillAtExpand = _pillActivity;
                 _expandedAt = DateTime.UtcNow;
                 UpdateCalendar();
@@ -839,7 +1005,8 @@ public partial class NotchWindow : Window
                 LeaveHomeEditing();
             }
 
-            Refresh();
+            // At once rather than with the next batch: what follows works with the layers as they now show.
+            RefreshNow();
             UpdateKeyboardInteraction();
             UpdateStatsTimer();
         }
@@ -864,8 +1031,33 @@ public partial class NotchWindow : Window
             .Select(key => (key[..key.IndexOf('/')], key[(key.IndexOf('/') + 1)..])),
     ];
 
+    /// <summary>
+    /// Brings the island up to date with the activities, the mode and the tab, after this piece of work is done.
+    /// Several changes often come together (settings applied, a burst of activity events, a widget and the layout it
+    /// belongs to); they are drawn with one refresh rather than one each, which matters as one refresh may measure
+    /// Home. It runs before the next frame is drawn, so nothing is seen in between. <see cref="RefreshNow"/> is for
+    /// a caller that goes on to use what it sets up.
+    /// </summary>
     private void Refresh()
     {
+        if (_refreshPending)
+        {
+            return;
+        }
+
+        _refreshPending = true;
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (_refreshPending)
+            {
+                RefreshNow();
+            }
+        }, DispatcherPriority.Normal);
+    }
+
+    private void RefreshNow()
+    {
+        _refreshPending = false;
         PublishShellState();
         IReadOnlyList<Activity> activities = _activities.Snapshot();
         NotchMode mode = NotchModeResolver.Resolve(_expanded, activities);
@@ -886,8 +1078,26 @@ public partial class NotchWindow : Window
         // Then the info strip, around what the pill shows, and with it the pill's width.
         ArrangeInfoStrip(mode, _pillActivity, CentreWidth(mode, _pillActivity));
 
+        // A compact page that changed is measured first, so the island is sent to its new height once, not re-aimed.
+        if (mode == NotchMode.Expanded)
+        {
+            FitCompactPageNow();
+        }
+
         Shape shape = ShapeFor(mode);
-        _animator.AnimateTo(shape.Width, shape.Height, shape.Radius);
+
+        // Asking for the shape it is already going to would only start the animator for nothing.
+        if (shape != _shapeTarget)
+        {
+            _shapeTarget = shape;
+            _animator.AnimateTo(shape.Width, shape.Height, shape.Radius);
+        }
+
+        // The glow layers were left alone while the notch was open; bring them back to the island.
+        if (mode != NotchMode.Expanded && _glowStale)
+        {
+            ApplyShape();
+        }
 
         // The content keeps a fixed size per tab; the island grows or shrinks around it. Measuring Home is a
         // layout pass, so it is only done while expanded, not for every activity change in the pill.
@@ -911,7 +1121,16 @@ public partial class NotchWindow : Window
         Glow? shown = artGlow && lit!.Glow is { } media
             ? media with { Accent = _artSecondAccent ?? _artAccent, Motion = GlowMotion.Drift, Period = 8 }
             : lit?.Glow;
-        _glow.Show(shown, artGlow ? _artAccent : null);
+        if (mode == NotchMode.Expanded || _hiddenForFullscreen)
+        {
+            // Out at once: a fade would keep redrawing the glow's blurs on every frame of the island's growth,
+            // and the panel covers it within a few of them anyway.
+            _glow.HideNow();
+        }
+        else
+        {
+            _glow.Show(shown, artGlow ? _artAccent : null);
+        }
 
         bool pill = mode is NotchMode.Compact or NotchMode.Peek || (mode is NotchMode.Idle && IdleShowsStrip);
         // The glance row changes as its items do, but it is one thing in the pill: it does not fade out and in for each.
@@ -927,7 +1146,7 @@ public partial class NotchWindow : Window
             PlayPillEntrance(activities.Count > 0 ? activities[0] : null);
         }
 
-        RunPillEffect(pill && activities.Count > 0 ? activities[0] : null);
+        RunPillEffect(pill && !_hiddenForFullscreen && activities.Count > 0 ? activities[0] : null);
         bool opening = mode is NotchMode.Expanded && ExpandedLayer.Visibility != Visibility.Visible;
         Fade(ExpandedLayer, ExpandedScale, mode is NotchMode.Expanded, false, ExpandFadeInDelay);
         if (opening)
@@ -936,7 +1155,7 @@ public partial class NotchWindow : Window
         }
 
         _pillKey = pillKey;
-        if (!pill)
+        if (!pill || _hiddenForFullscreen)
         {
             StopPillAnimations();
         }
@@ -958,6 +1177,8 @@ public partial class NotchWindow : Window
     /// <summary>
     /// Hides or shows a layer. Content leaves at once, shrinking a touch and going soft, and comes in, from slightly
     /// smaller and out of focus, once the island has mostly reached its new size, so it is never squeezed by it.
+    /// The open panel only fades and scales: blurring the whole large layer took the processor, frame after frame,
+    /// in a layered window, while the pill is small enough to keep its focus pull.
     /// <paramref name="again"/> fades content that is already showing out and back in, for a new activity taking the pill.
     /// The motion style (Settings > Appearance) sets how long, how soft and how far.
     /// </summary>
@@ -967,6 +1188,7 @@ public partial class NotchWindow : Window
         TimeSpan Scaled(TimeSpan t) => TimeSpan.FromMilliseconds(t.TotalMilliseconds * tuning.FadeScale);
         delay = Scaled(delay);
         TimeSpan fade = Scaled(FadeDuration.TimeSpan);
+        double blur = ReferenceEquals(element, ExpandedLayer) ? 0 : tuning.ContentBlur;
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         if (!visible)
         {
@@ -992,16 +1214,23 @@ public partial class NotchWindow : Window
             var shrink = new DoubleAnimation(0.96, out_) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn } };
             scale.BeginAnimation(ScaleTransform.ScaleXProperty, shrink);
             scale.BeginAnimation(ScaleTransform.ScaleYProperty, shrink);
-            Soften(element, tuning.ContentBlur, 0, out_, TimeSpan.Zero, clearAfter: false);
+            Soften(element, blur, 0, out_, TimeSpan.Zero, clearAfter: false);
             return;
         }
 
-        FadingIn.Add(element);
+        // Already asked to show and not since asked to hide: it is fading in, or in. Starting the fade again
+        // would pull a layer half way in back to nothing, as a refresh during the fade used to.
+        bool shown = !FadingIn.Add(element) && element.Visibility == Visibility.Visible;
         if (element.Visibility != Visibility.Visible)
         {
             element.Opacity = 0;
             element.Visibility = Visibility.Visible;
             again = true;
+        }
+
+        if (shown && !again)
+        {
+            return;
         }
 
         if (element.Opacity >= 0.99 && !again && element.HasAnimatedProperties)
@@ -1018,7 +1247,7 @@ public partial class NotchWindow : Window
         var grow = new DoubleAnimation(0.92, 1, fade) { BeginTime = delay, EasingFunction = ease };
         scale.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
         scale.BeginAnimation(ScaleTransform.ScaleYProperty, grow);
-        Soften(element, tuning.ContentBlur, tuning.ContentBlur, fade, delay, clearAfter: true);
+        Soften(element, blur, blur, fade, delay, clearAfter: true);
     }
 
     /// <summary>
@@ -1034,7 +1263,17 @@ public partial class NotchWindow : Window
             return;
         }
 
-        var blur = new System.Windows.Media.Effects.BlurEffect { RenderingBias = System.Windows.Media.Effects.RenderingBias.Performance, Radius = clearAfter ? from : 0 };
+        // One blur per layer, used again for every fade rather than made anew each time.
+        if (!SoftBlurs.TryGetValue(element, out SoftBlur? soft))
+        {
+            soft = new SoftBlur();
+            SoftBlurs.Add(element, soft);
+        }
+
+        System.Windows.Media.Effects.BlurEffect blur = soft.Effect;
+        int fade = ++soft.Fade;
+        blur.BeginAnimation(System.Windows.Media.Effects.BlurEffect.RadiusProperty, null);
+        blur.Radius = clearAfter ? from : 0;
         element.Effect = blur;
         var animation = clearAfter
             ? new DoubleAnimation(from, 0, duration) { BeginTime = delay, EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } }
@@ -1043,7 +1282,8 @@ public partial class NotchWindow : Window
         {
             animation.Completed += (_, _) =>
             {
-                if (ReferenceEquals(element.Effect, blur))
+                // Only the latest fade takes the blur off; an earlier one replaced by it has no say.
+                if (fade == soft.Fade && ReferenceEquals(element.Effect, blur))
                 {
                     element.Effect = null;
                 }
@@ -1052,6 +1292,16 @@ public partial class NotchWindow : Window
 
         blur.BeginAnimation(System.Windows.Media.Effects.BlurEffect.RadiusProperty, animation);
     }
+
+    private sealed class SoftBlur
+    {
+        public System.Windows.Media.Effects.BlurEffect Effect { get; } = new() { RenderingBias = System.Windows.Media.Effects.RenderingBias.Performance };
+
+        /// <summary>Counts the fades that used the blur, so only the last one clears it.</summary>
+        public int Fade { get; set; }
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UIElement, SoftBlur> SoftBlurs = new();
 
     /// <summary>
     /// As the notch opens, its tab row comes in with the island and what is under it follows a beat later, rising
@@ -1105,16 +1355,16 @@ public partial class NotchWindow : Window
         // Where the island sits in the window, as ApplyPlacement lays it out: centred on the top edge, or
         // in the bottom-left corner in the taskbar, the edge gap away from the screen edge.
         double scale = _display.Scale;
-        PixelRect window = OverlayWindow.GetBounds(_hwnd);
+        PixelRect window = _windowBounds;
         int width = (int)Math.Round(Island.Width * scale);
         int height = (int)Math.Round(Island.Height * scale);
         int gap = (int)Math.Round(_placement.EdgeGap * scale);
         int left = _placement.AtBottom
-            ? window.Left + (int)Math.Round(IslandPlacement.SideInset * scale)
-            : window.Left + ((window.Width - width) / 2);
-        int top = _placement.AtBottom ? window.Bottom - gap - height : window.Top + gap;
+            ? (int)Math.Round(IslandPlacement.SideInset * scale)
+            : (window.Width - width) / 2;
+        int top = _placement.AtBottom ? window.Height - gap - height : gap;
         FlushEdge edge = _placement.Floating ? FlushEdge.None : _placement.AtBottom ? FlushEdge.Bottom : FlushEdge.Top;
-        _backdrop.Show(_hwnd, new PixelRect(left, top, left + width, top + height), (int)Math.Round(_islandRadius * scale), edge);
+        _backdrop.Show(_hwnd, window, new PixelRect(left, top, left + width, top + height), (int)Math.Round(_islandRadius * scale), edge);
     }
 
     private void ApplyShape()
@@ -1132,10 +1382,62 @@ public partial class NotchWindow : Window
 
         EdgeBridge.Width = width;
 
-        // The glow layers follow the island's outline, a little outside it: on every side of a
-        // floating island, and on all but the side a notch has against the screen edge.
         bool bottom = _placement.AtBottom;
         bool floating = _placement.Floating;
+
+        // No glow shows while the notch is open (Refresh puts it out), so its layers, each with a blur, are not
+        // resized with every frame of the island; they catch up once it closes.
+        if (_expanded)
+        {
+            _glowStale = true;
+        }
+        else
+        {
+            _glowStale = false;
+            ApplyGlowShape(width, height, radius, bottom, floating);
+        }
+
+        // Continuous corners, square on the side a notch has against the screen edge.
+        bool roundTop = floating || bottom;
+        bool roundBottom = floating || !bottom;
+        _islandRadius = radius;
+
+        // The outline is built again only when the shape changed: Refresh and placement changes call this as well.
+        double rim = _rimThickness;
+        var outlineKey = (width, height, radius, roundTop, roundBottom, rim, floating, bottom);
+        if (outlineKey != _outlineDrawn)
+        {
+            _outlineDrawn = outlineKey;
+            Island.Clip = IslandOutline.Build(new Rect(0, 0, width, height), radius, roundTop, roundBottom);
+
+            // The rim follows the same outline. Against the screen edge it reaches past it, so a notch has no line there.
+            IslandRim.Visibility = rim > 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (rim > 0)
+            {
+                double past = (2 * rim) + 1;
+                Rect outline = floating ? new Rect(0, 0, width, height)
+                    : bottom ? new Rect(0, 0, width, height + past)
+                    : new Rect(0, -past, width, height + past);
+                IslandRim.StrokeThickness = 2 * rim;
+                IslandRim.Data = IslandOutline.Build(outline, radius, roundTop, roundBottom);
+            }
+        }
+
+        SyncBackdrop();
+
+        // The shoulders are moved, not laid out again: a transform does not ask the window for a layout pass.
+        Visibility shoulders = floating || bottom ? Visibility.Collapsed : Visibility.Visible;
+        ShoulderLeft.Visibility = ShoulderRight.Visibility = shoulders;
+        ShoulderLeftShift.X = -(width + 10) / 2;
+        ShoulderRightShift.X = (width + 10) / 2;
+    }
+
+    /// <summary>
+    /// The glow layers follow the island's outline, a little outside it: on every side of a floating island, and on
+    /// all but the side a notch has against the screen edge.
+    /// </summary>
+    private void ApplyGlowShape(double width, double height, double radius, bool bottom, bool floating)
+    {
         double spread = _glow.Spread;
         double outer = radius + spread;
         double away = floating ? outer : 0;
@@ -1163,31 +1465,5 @@ public partial class NotchWindow : Window
         double padEdge = _placement.EdgeGap - (floating ? pad : 0);
         double padSide = bottom ? IslandPlacement.SideInset - pad : 0;
         GlowSpectrum.Margin = bottom ? new Thickness(padSide, 0, 0, padEdge) : new Thickness(0, padEdge, 0, 0);
-
-        // Continuous corners, square on the side a notch has against the screen edge.
-        bool roundTop = floating || bottom;
-        bool roundBottom = floating || !bottom;
-        _islandRadius = radius;
-        Island.Clip = IslandOutline.Build(new Rect(0, 0, width, height), radius, roundTop, roundBottom);
-
-        // The rim follows the same outline. Against the screen edge it reaches past it, so a notch has no line there.
-        double rim = TryFindResource("IslandBorderThickness") is Thickness thickness ? thickness.Left : 0;
-        IslandRim.Visibility = rim > 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (rim > 0)
-        {
-            double past = (2 * rim) + 1;
-            Rect outline = floating ? new Rect(0, 0, width, height)
-                : bottom ? new Rect(0, 0, width, height + past)
-                : new Rect(0, -past, width, height + past);
-            IslandRim.StrokeThickness = 2 * rim;
-            IslandRim.Data = IslandOutline.Build(outline, radius, roundTop, roundBottom);
-        }
-
-        SyncBackdrop();
-
-        Visibility shoulders = floating || bottom ? Visibility.Collapsed : Visibility.Visible;
-        ShoulderLeft.Visibility = ShoulderRight.Visibility = shoulders;
-        ShoulderLeft.Margin = new Thickness(-(width + 10), 0, 0, 0);
-        ShoulderRight.Margin = new Thickness(width + 10, 0, 0, 0);
     }
 }

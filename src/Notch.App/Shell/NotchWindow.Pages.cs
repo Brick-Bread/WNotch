@@ -48,7 +48,14 @@ public partial class NotchWindow
         ? new Shape(OpenWidth, _compactPageHeight, ExpandedRadius)
         : new Shape(OpenWidth, LargePageHeight, ExpandedRadius);
 
-    /// <summary>A compact page is as tall as what it shows: measured once the new content is laid out.</summary>
+    /// <summary>A compact page's content changed, and is measured again before the island is next sent anywhere.</summary>
+    private bool _compactPageStale;
+
+    /// <summary>
+    /// A compact page is as tall as what it shows. Its content is measured in the coming refresh, just before the
+    /// island's shape is worked out, so the island goes to the page's height once rather than to the old height
+    /// first and then, a layout pass later, to the new one.
+    /// </summary>
     private void FitCompactPage()
     {
         if (!CompactPage || _tab != NotchTab.Page)
@@ -56,6 +63,11 @@ public partial class NotchWindow
             return;
         }
 
+        _compactPageStale = true;
+        Refresh();
+
+        // A page just switched to has not been laid out yet, so where it starts under the tabs is not known until it
+        // has; checked once it is, and only a real difference sends the island on.
         Dispatcher.BeginInvoke(() =>
         {
             if (!CompactPage || _tab != NotchTab.Page || !PagePanel.IsVisible)
@@ -63,17 +75,35 @@ public partial class NotchWindow
                 return;
             }
 
-            // The content's width is fixed by the shape; its height is whatever it asks for there.
-            double width = OpenWidth - 36;
-            PagePanel.Measure(new Size(width, double.PositiveInfinity));
-            double top = PagePanel.TranslatePoint(new Point(0, 0), ExpandedLayer).Y - PagePanel.Margin.Top;
-            double height = Math.Clamp(Math.Ceiling(top + PagePanel.DesiredSize.Height + 32), SmallestCompactPage, LargePageHeight);
-            if (Math.Abs(height - _compactPageHeight) >= 1)
+            double before = _compactPageHeight;
+            _compactPageStale = true;
+            FitCompactPageNow();
+            if (Math.Abs(_compactPageHeight - before) >= 1)
             {
-                _compactPageHeight = height;
                 Refresh();
             }
         }, System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    /// <summary>Measures a compact page that changed (see <see cref="FitCompactPage"/>); Refresh calls it while the notch is open.</summary>
+    private void FitCompactPageNow()
+    {
+        if (!_compactPageStale || !CompactPage || _tab != NotchTab.Page)
+        {
+            return;
+        }
+
+        _compactPageStale = false;
+
+        // The content's width is fixed by the shape; its height is whatever it asks for there.
+        double width = OpenWidth - 36;
+        PagePanel.Measure(new Size(width, double.PositiveInfinity));
+        double top = PagePanel.TranslatePoint(new Point(0, 0), ExpandedLayer).Y - PagePanel.Margin.Top;
+        double height = Math.Clamp(Math.Ceiling(top + PagePanel.DesiredSize.Height + 32), SmallestCompactPage, LargePageHeight);
+        if (Math.Abs(height - _compactPageHeight) >= 1)
+        {
+            _compactPageHeight = height;
+        }
     }
 
     /// <summary>The page the tab is showing, or null when another tab is.</summary>

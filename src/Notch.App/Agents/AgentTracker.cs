@@ -17,6 +17,10 @@ internal sealed class AgentTracker : IDisposable
 {
     private static readonly TimeSpan ScanInterval = TimeSpan.FromSeconds(3);
 
+    /// <summary>The wait between scans once nothing has changed for <see cref="ScanSettle"/> and no agent is busy.</summary>
+    private static readonly TimeSpan QuietScanInterval = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan ScanSettle = TimeSpan.FromSeconds(30);
+
     /// <summary>How long a desktop app session said to be working may stay quiet before it is taken to have stopped.</summary>
     private static readonly TimeSpan AppSessionStale = TimeSpan.FromMinutes(10);
 
@@ -30,6 +34,13 @@ internal sealed class AgentTracker : IDisposable
     private readonly Dictionary<string, Tracked> _tracked = [];
     private readonly SemaphoreSlim _scanGate = new(1, 1);
     private readonly AppSessionReader _appReader = new();
+    private readonly ScanPacer _pacer = new(ScanInterval, QuietScanInterval, ScanSettle);
+
+    /// <summary>Says what the last scan found, so the pacer can tell when it changes.</summary>
+    private volatile int _scanSignature;
+
+    /// <summary>Set while an agent found by the scan, or a desktop app session, is anything but idle.</summary>
+    private volatile bool _watching;
 
     /// <summary>When the user last looked at each desktop app session through Notch or the app's window.</summary>
     private readonly Dictionary<string, DateTime> _appViewed = [];
@@ -129,7 +140,9 @@ internal sealed class AgentTracker : IDisposable
             await ScanAsync();
             try
             {
-                await Task.Delay(ScanInterval, _stop.Token);
+                // Every 3 seconds while agents are busy or things change; every 10 once all has been still a while.
+                // A hook from an agent not yet seen asks for a scan at once, whatever the pace.
+                await Task.Delay(_pacer.Next(_scanSignature, _watching, DateTime.UtcNow), _stop.Token);
             }
             catch (OperationCanceledException)
             {
@@ -151,6 +164,7 @@ internal sealed class AgentTracker : IDisposable
             {
                 _processes = [];
                 _detected = [];
+                _scanSignature = 0;
                 _ = _ui.BeginInvoke(() => Apply([], [], [], null));
                 return;
             }
@@ -167,6 +181,7 @@ internal sealed class AgentTracker : IDisposable
             int? chamber = _settings.WatchAppSessions ? OpenChamber.MainPid(processes) : null;
 
             int foreground = WindowFocus.ForegroundProcessId();
+            _scanSignature = Signature(detected, apps, appSessions, chamber);
             _ = _ui.BeginInvoke(() => Apply(detected, apps, appSessions, chamber, foreground));
         }
         catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
@@ -177,6 +192,33 @@ internal sealed class AgentTracker : IDisposable
         {
             _scanGate.Release();
         }
+    }
+
+    /// <summary>A number that changes when what a scan found does: the agents, the apps and their sessions' turns.</summary>
+    private static int Signature(IReadOnlyList<DetectedAgent> detected, IReadOnlyList<RunningApp> apps, IReadOnlyList<AppSession> sessions, int? chamber)
+    {
+        var hash = new HashCode();
+        hash.Add(chamber);
+        foreach (DetectedAgent agent in detected)
+        {
+            hash.Add(agent.Key);
+        }
+
+        foreach (RunningApp app in apps)
+        {
+            hash.Add(app);
+        }
+
+        foreach (AppSession session in sessions)
+        {
+            hash.Add(session.Key);
+            hash.Add(session.Turn);
+            hash.Add(session.Title);
+            hash.Add(session.Viewed);
+            hash.Add(session.AwaitingPerson);
+        }
+
+        return hash.ToHashCode();
     }
 
     /// <summary>On the UI thread: makes the board match what the scan found.</summary>
@@ -211,6 +253,19 @@ internal sealed class AgentTracker : IDisposable
         }
 
         _board.KeepOnly(AgentSource.Detected, keep);
+
+        // A busy or finished agent is followed closely: a finished one waits to be looked at, which a scan notices.
+        bool watching = false;
+        foreach (AgentEntry entry in _board.Snapshot())
+        {
+            if ((entry.Source is AgentSource.Detected or AgentSource.App) && entry.State != AgentState.Idle)
+            {
+                watching = true;
+                break;
+            }
+        }
+
+        _watching = watching;
     }
 
     /// <summary>On the UI thread: puts the desktop apps' sessions on the board.</summary>

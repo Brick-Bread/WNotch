@@ -5,7 +5,7 @@ namespace Notch.Core.Shelf;
 /// <summary>Loads and saves what is on the <see cref="FileShelf"/> as a JSON list of paths. A missing or corrupt file yields an empty shelf.</summary>
 public sealed class ShelfStore(string filePath)
 {
-    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
+    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true, TypeInfoResolver = Settings.StoreJsonContext.Resolver };
 
     public string FilePath { get; } = filePath;
 

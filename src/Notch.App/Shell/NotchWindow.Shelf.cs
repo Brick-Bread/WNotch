@@ -78,9 +78,20 @@ public partial class NotchWindow
     private void OnShelfChanged(object? sender, EventArgs e) =>
         Dispatcher.BeginInvoke(UpdateShelf);
 
+    /// <summary>The paths the shelf last showed; null before it first did.</summary>
+    private IReadOnlyList<string>? _shelfShown;
+
     private void UpdateShelf()
     {
         IReadOnlyList<string> paths = _shelf.Snapshot();
+
+        // A change that left the same files need not build the tiles and the list showing them again.
+        if (_shelfShown is { } shown && shown.SequenceEqual(paths, StringComparer.Ordinal))
+        {
+            return;
+        }
+
+        _shelfShown = paths;
         foreach (string gone in _shelfPictures.Keys.Except(paths, StringComparer.OrdinalIgnoreCase).ToList())
         {
             _shelfPictures.Remove(gone);

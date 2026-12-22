@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -37,6 +38,12 @@ internal sealed class GlowController : IDisposable
     // than CompositionTarget.Rendering: subscribing to that keeps WPF rendering at the display's full rate.
     private static readonly TimeSpan FrameInterval = TimeSpan.FromMilliseconds(33);
 
+    // Light that follows the music is already eased (quick attack, slow release), so 20 fps reads the same.
+    private static readonly TimeSpan AudioFrameInterval = TimeSpan.FromMilliseconds(50);
+
+    // A monotonic clock: the tick count jumps by the timer resolution (about 16 ms), which made the steps uneven.
+    private static readonly Stopwatch Clock = Stopwatch.StartNew();
+
     // Changes smaller than this are not drawn: they cannot be seen, and each draw copies the whole window.
     private const double OpacityStep = 1.0 / 128;
 
@@ -73,7 +80,19 @@ internal sealed class GlowController : IDisposable
     private PluginGlowBoard? _plugin;
 
     /// <summary>The user's brightness setting as a multiplier; see <see cref="GlowOutput.Gain"/>.</summary>
-    public double Gain { get; set; } = 1;
+    public double Gain
+    {
+        get => _gain;
+        set
+        {
+            _gain = value;
+
+            // A glow resting at its steady brightness is not ticking; it is drawn again at the new one.
+            Wake();
+        }
+    }
+
+    private double _gain = 1;
 
     /// <summary>How far, in DIPs, the glow layers must extend past the island's sides and bottom.</summary>
     public double Spread => BaseSpread * Gain;
@@ -88,12 +107,7 @@ internal sealed class GlowController : IDisposable
         _spectrum = spectrum;
         _spectrum.Background = _spectrumBrush;
         _spectrum.Effect = _spectrumBlur;
-        for (int i = 0; i < BloomStops; i++)
-        {
-            double offset = (double)i / (BloomStops - 1);
-            _rim.GradientStops.Add(new GradientStop(Colors.Transparent, offset));
-        }
-
+        _rim.GradientStops = Uniform(Colors.Transparent, BloomStops);
         _halo.Background = _rim;
         _core.Background = _rim;
         _halo.Effect = _haloShadow;
@@ -136,6 +150,19 @@ internal sealed class GlowController : IDisposable
     }
 
     /// <summary>
+    /// Puts the light out at once, without the fade <see cref="Show"/> gives it. For the notch opening: the large
+    /// panel takes the glow's place straight away, and a fade would redraw the glow's blurs on every frame of the
+    /// island's growth.
+    /// </summary>
+    public void HideNow()
+    {
+        _glow = null;
+        _intensity = 0;
+        _audioLevel = 0;
+        Stop();
+    }
+
+    /// <summary>
     /// Lets the frames plugins set draw the glow in place of the activity's, or stops doing so when null.
     /// Called when the notch's mode changes; plugins draw nothing while it is expanded.
     /// </summary>
@@ -165,7 +192,39 @@ internal sealed class GlowController : IDisposable
         RenderingBias = RenderingBias.Performance,
     };
 
-    private static TimeSpan CurrentTime() => TimeSpan.FromMilliseconds(Environment.TickCount64);
+    private static TimeSpan CurrentTime() => Clock.Elapsed;
+
+    /// <summary>
+    /// A frozen set of evenly spaced stops. The brushes get a new one per frame rather than having each stop
+    /// recoloured: one change for the brush to pass on instead of one per stop.
+    /// </summary>
+    private static GradientStopCollection Stops(ReadOnlySpan<Color> colors)
+    {
+        var stops = new GradientStopCollection(colors.Length);
+        for (int i = 0; i < colors.Length; i++)
+        {
+            stops.Add(new GradientStop(colors[i], colors.Length == 1 ? 0.5 : (double)i / (colors.Length - 1)));
+        }
+
+        stops.Freeze();
+        return stops;
+    }
+
+    private static GradientStopCollection Uniform(Color color, int count)
+    {
+        Span<Color> colors = stackalloc Color[count];
+        colors.Fill(color);
+        return Stops(colors);
+    }
+
+    private void SetSpectrumBlur(double radius)
+    {
+        // Setting the radius, even to the same value, makes the blur be drawn again.
+        if (_spectrumBlur.Radius != radius)
+        {
+            _spectrumBlur.Radius = radius;
+        }
+    }
 
     private void SetVisible(bool visible)
     {
@@ -182,6 +241,7 @@ internal sealed class GlowController : IDisposable
     {
         if (_running)
         {
+            Wake();
             return;
         }
 
@@ -190,7 +250,30 @@ internal sealed class GlowController : IDisposable
         _drawn = (Colors.Transparent, -1, -1, 0);
         _bloomDrawn = -1;
         SetVisible(true);
+        UpdateInterval();
         _timer.Start();
+    }
+
+    /// <summary>Starts the frames again for a glow that is lit but resting, which needs none until something changes.</summary>
+    private void Wake()
+    {
+        if (_running && !_timer.IsEnabled)
+        {
+            _lastFrame = null;
+            _drawn = (Colors.Transparent, -1, -1, 0);
+            _bloomDrawn = -1;
+            UpdateInterval();
+            _timer.Start();
+        }
+    }
+
+    private void UpdateInterval()
+    {
+        TimeSpan interval = _plugin?.Current is null && _glow is { Pattern: GlowPattern.Audio } ? AudioFrameInterval : FrameInterval;
+        if (_timer.Interval != interval)
+        {
+            _timer.Interval = interval;
+        }
     }
 
     private void Stop()
@@ -207,6 +290,7 @@ internal sealed class GlowController : IDisposable
 
     private void OnFrame(object? sender, EventArgs e)
     {
+        UpdateInterval();
         TimeSpan now = CurrentTime();
         double dt = _lastFrame is { } last ? Math.Clamp((now - last).TotalSeconds, 0, 0.1) : 0;
         _lastFrame = now;
@@ -236,8 +320,11 @@ internal sealed class GlowController : IDisposable
 
         // Ease towards the target so pattern changes and fade-outs never jump: quick to light, slower to let go, and
         // the colours, the second tone and the motion blend over rather than switching.
+        bool easing = false;
         if (frame is null)
         {
+            GlowColor colorWas = _color;
+            GlowColor accentWas = _accent;
             double rate = target > _intensity ? 12 : 5;
             _intensity += (target - _intensity) * Math.Min(1, dt * rate);
             _color = _color.Lerp(_targetColor, Math.Min(1, dt * 4));
@@ -245,6 +332,13 @@ internal sealed class GlowController : IDisposable
             _accent = _accent.Lerp(accentTarget, Math.Min(1, dt * 4));
             double motionTarget = _glow is { Motion: not GlowMotion.None } ? 1 : _glow is null ? _motionMix : 0;
             _motionMix += (motionTarget - _motionMix) * Math.Min(1, dt * 3);
+
+            // The first frame has no time step, so nothing has moved yet: it never counts as settled.
+            easing = dt <= 0
+                || colorWas != _color
+                || accentWas != _accent
+                || Math.Abs(target - _intensity) > 1e-3
+                || Math.Abs(motionTarget - _motionMix) > 1e-3;
         }
 
         // Opacity tops out at 1, so brightness beyond that is spent on a wider halo.
@@ -285,10 +379,7 @@ internal sealed class GlowController : IDisposable
             _coreShadow.BlurRadius = CoreBlur * reach;
             if (frame is not null || _shapeGlow is null)
             {
-                foreach (GradientStop stop in _rim.GradientStops)
-                {
-                    stop.Color = Color.FromArgb((byte)(255 * shown), color.R, color.G, color.B);
-                }
+                _rim.GradientStops = Uniform(Color.FromArgb((byte)(255 * shown), color.R, color.G, color.B), BloomStops);
 
                 // The bloom paints the rim afresh when the activity's glow comes back.
                 _bloomDrawn = -1;
@@ -300,6 +391,12 @@ internal sealed class GlowController : IDisposable
             _intensity = 0;
             Stop();
         }
+        else if (frame is null && _glow is { IsAnimated: false } && !easing)
+        {
+            // A steady glow that has finished blending in looks the same on every frame from here on: the timer
+            // rests, and the light stays as drawn, until a new glow, a plugin's frames or a brightness change wakes it.
+            _timer.Stop();
+        }
     }
 
     /// <summary>
@@ -309,19 +406,10 @@ internal sealed class GlowController : IDisposable
     private void DrawBloom(double level, double reach, double seconds)
     {
         Glow? shape = _shapeGlow;
-        GradientStopCollection stops = _spectrumBrush.GradientStops;
-        if (stops.Count != BloomStops)
-        {
-            stops.Clear();
-            for (int i = 0; i < BloomStops; i++)
-            {
-                stops.Add(new GradientStop(Colors.Transparent, (double)i / (BloomStops - 1)));
-            }
-        }
-
         double rimLevel = Math.Min(1, level);
         int signature = 17;
-        Span<(GlowColor Color, double Bloom, double Rim)> points = stackalloc (GlowColor, double, double)[BloomStops];
+        Span<Color> blooms = stackalloc Color[BloomStops];
+        Span<Color> rims = stackalloc Color[BloomStops];
         for (int i = 0; i < BloomStops; i++)
         {
             double position = (double)i / (BloomStops - 1);
@@ -338,7 +426,8 @@ internal sealed class GlowController : IDisposable
             GlowColor at = _color.Lerp(_accent, mix);
             double bloom = Math.Clamp(level * BloomStrength * lift, 0, 1);
             double rim = Math.Clamp(rimLevel * lift, 0, 1);
-            points[i] = (at, bloom, rim);
+            blooms[i] = Color.FromArgb((byte)(255 * bloom), at.R, at.G, at.B);
+            rims[i] = Color.FromArgb((byte)(255 * rim), at.R, at.G, at.B);
             signature = HashCode.Combine(signature, at, (int)(bloom / OpacityStep), (int)(rim / OpacityStep));
         }
 
@@ -346,14 +435,9 @@ internal sealed class GlowController : IDisposable
         if (signature != _bloomDrawn)
         {
             _bloomDrawn = signature;
-            for (int i = 0; i < BloomStops; i++)
-            {
-                (GlowColor at, double bloom, double rim) = points[i];
-                stops[i].Color = Color.FromArgb((byte)(255 * bloom), at.R, at.G, at.B);
-                _rim.GradientStops[i].Color = Color.FromArgb((byte)(255 * rim), at.R, at.G, at.B);
-            }
-
-            _spectrumBlur.Radius = SpectrumPad * 1.8 * reach;
+            _spectrumBrush.GradientStops = Stops(blooms);
+            _rim.GradientStops = Stops(rims);
+            SetSpectrumBlur(SpectrumPad * 1.8 * reach);
         }
 
         _spectrum.Visibility = Visibility.Visible;
@@ -362,25 +446,17 @@ internal sealed class GlowController : IDisposable
     /// <summary>Paints the segments as a gradient from the left of the pill to the right, which the blur softens into light.</summary>
     private void DrawSegments(IReadOnlyList<GlowSegment> segments, double reach)
     {
-        GradientStopCollection stops = _spectrumBrush.GradientStops;
         int count = segments.Count;
-        if (stops.Count != count)
-        {
-            stops.Clear();
-            for (int i = 0; i < count; i++)
-            {
-                stops.Add(new GradientStop(Colors.Transparent, count == 1 ? 0.5 : (double)i / (count - 1)));
-            }
-        }
-
+        Span<Color> colors = count <= 64 ? stackalloc Color[count] : new Color[count];
         for (int i = 0; i < count; i++)
         {
             GlowSegment segment = segments[i];
             double alpha = Math.Min(1, GlowOutput.Level(segment.Intensity, Gain));
-            stops[i].Color = Color.FromArgb((byte)(255 * alpha), segment.Color.R, segment.Color.G, segment.Color.B);
+            colors[i] = Color.FromArgb((byte)(255 * alpha), segment.Color.R, segment.Color.G, segment.Color.B);
         }
 
-        _spectrumBlur.Radius = SpectrumPad * 1.6 * reach;
+        _spectrumBrush.GradientStops = Stops(colors);
+        SetSpectrumBlur(SpectrumPad * 1.6 * reach);
         _spectrum.Visibility = Visibility.Visible;
     }
 }

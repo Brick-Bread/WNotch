@@ -47,6 +47,17 @@ public partial class NotchWindow
     /// <summary>What the strip holds and where, and how wide each was, so a tick only lays it out again when that changes.</summary>
     private string _infoArrangement = "";
 
+    // What the arrangement in _infoArrangement was made of, to tell cheaply that a tick changed nothing.
+    private readonly List<(InfoSegment Segment, double Width)> _arrangedLeft = [];
+    private readonly List<(InfoSegment Segment, double Width)> _arrangedRight = [];
+    private string? _arrangedKey;
+    private bool _arrangedWithCentre;
+    private PillSeparators _arrangedSeparators;
+
+    // Working lists for ArrangeInfoStrip, kept so a tick allocates none.
+    private readonly List<InfoSegment> _infoShown = [];
+    private readonly List<double> _infoWidths = [];
+
     private (string Key, string Text, string Glyph)? _pillWeather;
     private DateTime _pillWeatherDue;
     private bool _pillWeatherFetching;
@@ -86,7 +97,9 @@ public partial class NotchWindow
             return;
         }
 
-        var shown = new List<InfoSegment>();
+        // The lists are kept between calls: this runs every second, and usually finds what it found the last time.
+        List<InfoSegment> shown = _infoShown;
+        shown.Clear();
         foreach (PillSegmentSetting setting in _settings.PillSegments)
         {
             if (!setting.Enabled)
@@ -116,14 +129,21 @@ public partial class NotchWindow
             }
         }
 
-        var widths = new List<double>(shown.Count);
+        List<double> widths = _infoWidths;
+        widths.Clear();
         foreach (InfoSegment segment in shown)
         {
-            segment.Root.MinWidth = 0;
-            segment.Root.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            double width = Math.Ceiling(segment.Root.DesiredSize.Width / InfoWidthStep) * InfoWidthStep;
-            segment.Root.MinWidth = width;
-            widths.Add(width);
+            // Measured again only when what it shows changed; a segment that kept its text keeps its width.
+            if (segment.NeedsMeasure)
+            {
+                segment.Root.MinWidth = 0;
+                segment.Root.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                segment.Width = Math.Ceiling(segment.Root.DesiredSize.Width / InfoWidthStep) * InfoWidthStep;
+                segment.Root.MinWidth = segment.Width;
+                segment.NeedsMeasure = false;
+            }
+
+            widths.Add(segment.Width);
         }
 
         bool stacked = Separators == PillSeparators.StackedLeft;
@@ -134,9 +154,12 @@ public partial class NotchWindow
             return;
         }
 
-        string arrangement = string.Join(",", layout.Left.Select(i => $"{shown[i].Key}:{widths[i]}"))
-            + "|" + string.Join(",", layout.Right.Select(i => $"{shown[i].Key}:{widths[i]}"))
-            + "|" + (centre > 0) + "|" + Separators;
+        // The key naming the arrangement is only written out when it may differ from the last one.
+        string arrangement = SameArrangement(layout, shown, widths, centre > 0)
+            ? _infoArrangement
+            : string.Join(",", layout.Left.Select(i => $"{shown[i].Key}:{widths[i]}"))
+                + "|" + string.Join(",", layout.Right.Select(i => $"{shown[i].Key}:{widths[i]}"))
+                + "|" + (centre > 0) + "|" + Separators;
         _infoWidth = layout.Width;
 
         bool bare = centre <= 0;
@@ -149,10 +172,12 @@ public partial class NotchWindow
 
         if (arrangement == _infoArrangement)
         {
+            RememberArrangement(layout, shown, widths, centre > 0);
             return;
         }
 
         _infoArrangement = arrangement;
+        RememberArrangement(layout, shown, widths, centre > 0);
         Place(InfoLeft, [.. layout.Left.Select(i => shown[i].Root)], dividerBefore: false, dividerAfter: !bare);
         Place(InfoRight, [.. layout.Right.Select(i => shown[i].Root)], dividerBefore: true, dividerAfter: false);
         InfoLeft.Margin = new Thickness(bare ? 6 : 4, 0, 0, 0);
@@ -182,6 +207,58 @@ public partial class NotchWindow
             }
 
             panel.Visibility = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    /// <summary>
+    /// True when the layout puts the same segments, as wide, on the same sides as the arrangement in
+    /// <see cref="_infoArrangement"/>, so its key need not be written out again. Anything that set the key
+    /// itself (to force a new layout, or clear it) makes this false.
+    /// </summary>
+    private bool SameArrangement(PillLayout layout, List<InfoSegment> shown, List<double> widths, bool withCentre)
+    {
+        if (!ReferenceEquals(_infoArrangement, _arrangedKey) || _arrangedWithCentre != withCentre || _arrangedSeparators != Separators)
+        {
+            return false;
+        }
+
+        return Same(_arrangedLeft, layout.Left) && Same(_arrangedRight, layout.Right);
+
+        bool Same(List<(InfoSegment Segment, double Width)> before, IReadOnlyList<int> now)
+        {
+            if (before.Count != now.Count)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < now.Count; i++)
+            {
+                if (!ReferenceEquals(before[i].Segment, shown[now[i]]) || before[i].Width != widths[now[i]])
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
+
+    /// <summary>Keeps what <see cref="SameArrangement"/> compares against, for the key now in <see cref="_infoArrangement"/>.</summary>
+    private void RememberArrangement(PillLayout layout, List<InfoSegment> shown, List<double> widths, bool withCentre)
+    {
+        _arrangedKey = _infoArrangement;
+        _arrangedWithCentre = withCentre;
+        _arrangedSeparators = Separators;
+        _arrangedLeft.Clear();
+        _arrangedRight.Clear();
+        foreach (int i in layout.Left)
+        {
+            _arrangedLeft.Add((shown[i], widths[i]));
+        }
+
+        foreach (int i in layout.Right)
+        {
+            _arrangedRight.Add((shown[i], widths[i]));
         }
     }
 
@@ -261,10 +338,12 @@ public partial class NotchWindow
             _ = FetchPillWeatherAsync();
         }
 
-        if (SegmentOn(PillSegmentKind.Stats) && now >= _pillStatsDue && !_statsTimer.IsEnabled)
+        // The pill shows only CPU and memory: two cheap calls, on this thread, rather than the full sample with the
+        // GPU counters and temperatures the Stats tab reads. Not while a full sample is under way on another thread.
+        if (SegmentOn(PillSegmentKind.Stats) && now >= _pillStatsDue && !_statsTimer.IsEnabled && !_statsSampling)
         {
             _pillStatsDue = now + PillStatsEvery;
-            SampleStats();
+            _pillStats = _stats.SampleCpuAndMemory();
         }
 
         string before = _infoArrangement;
@@ -301,7 +380,14 @@ public partial class NotchWindow
     /// <summary>A plugin's segment: its glyph, texts and bar, or the view it draws itself.</summary>
     private bool FillPluginSegment(InfoSegment segment, Notch.Core.Plugins.PluginPillSegment item)
     {
-        segment.Reset();
+        // The board hands out the same item until the plugin sets the segment again.
+        if (!segment.Refill(item))
+        {
+            return segment.Shows;
+        }
+
+        segment.Shows = true;
+
         segment.Root.ToolTip = item.ToolTip;
         if (item.View is { } view)
         {
@@ -321,6 +407,8 @@ public partial class NotchWindow
         segment.Source = null;
         if (string.IsNullOrWhiteSpace(item.Text) && string.IsNullOrEmpty(item.Glyph))
         {
+            // Remembered, so the item is not looked at again until the plugin changes it.
+            segment.Shows = false;
             return false;
         }
 
@@ -355,15 +443,25 @@ public partial class NotchWindow
         }
     });
 
-    /// <summary>Puts what the segment is about in it; false when it has nothing to show just now.</summary>
+    /// <summary>
+    /// Puts what the segment is about in it; false when it has nothing to show just now. A segment that would show
+    /// what it shows already is left as it is (see <see cref="InfoSegment.Refill"/>), so a tick that changes nothing
+    /// sets nothing and measures nothing.
+    /// </summary>
     private bool FillSegment(InfoSegment segment, Activity? top)
     {
         DateTimeOffset now = DateTimeOffset.Now;
-        segment.Reset();
         switch (segment.Kind)
         {
             case PillSegmentKind.Clock:
-                segment.Set(now.ToString("t"), now.ToString("ddd d"));
+                // Asked every second, but the text only changes once a minute.
+                string clock = now.ToString("t");
+                string day = now.ToString("ddd d");
+                if (segment.Refill(clock + "\n" + day))
+                {
+                    segment.Set(clock, day);
+                }
+
                 return true;
 
             case PillSegmentKind.Weather:
@@ -372,7 +470,11 @@ public partial class NotchWindow
                     return false;
                 }
 
-                segment.Set(weather.Text, glyph: weather.Glyph);
+                if (segment.Refill(weather.Text + "\n" + weather.Glyph))
+                {
+                    segment.Set(weather.Text, glyph: weather.Glyph);
+                }
+
                 return true;
 
             case PillSegmentKind.Battery:
@@ -391,11 +493,17 @@ public partial class NotchWindow
                 }
 
                 TimeSpan left = next.Due - now;
-                Brush tint = ThemeManager.Brush(DeadlineTiming.Color(DeadlineTiming.Urgency(left, DeadlineNear)));
-                segment.Set(next.Title, DeadlineTiming.Chip(left), "", maxText: 140);
-                segment.Secondary.Foreground = tint;
-                segment.Glyph.Foreground = tint;
-                segment.Root.ToolTip = $"{next.Title}, {DeadlineTiming.Describe(left)}";
+                SolidColorBrush tint = ThemeManager.Brush(DeadlineTiming.Color(DeadlineTiming.Urgency(left, DeadlineNear)));
+                string chip = DeadlineTiming.Chip(left);
+                string tip = $"{next.Title}, {DeadlineTiming.Describe(left)}";
+                if (segment.Refill(tip + "\n" + chip + "\n" + tint.Color))
+                {
+                    segment.Set(next.Title, chip, "", maxText: 140);
+                    segment.Secondary.Foreground = tint;
+                    segment.Glyph.Foreground = tint;
+                    segment.Root.ToolTip = tip;
+                }
+
                 return true;
 
             case PillSegmentKind.Timer:
@@ -405,8 +513,14 @@ public partial class NotchWindow
                 }
 
                 string time = _countdown.State == Notch.Core.Widgets.CountdownState.Finished ? "Done" : CountdownTimer.Format(_countdown.Remaining);
-                segment.Set(time, _countdown.State == Notch.Core.Widgets.CountdownState.Paused ? "paused" : TimerTitle, TimerGlyph);
-                segment.Text.Foreground = segment.Glyph.Foreground = ThemeManager.Brush(TimerColor);
+                string timerDetail = _countdown.State == Notch.Core.Widgets.CountdownState.Paused ? "paused" : TimerTitle;
+                SolidColorBrush timerTint = ThemeManager.Brush(TimerColor);
+                if (segment.Refill(time + "\n" + timerDetail + "\n" + timerTint.Color))
+                {
+                    segment.Set(time, timerDetail, TimerGlyph);
+                    segment.Text.Foreground = segment.Glyph.Foreground = timerTint;
+                }
+
                 return true;
 
             case PillSegmentKind.Media:
@@ -418,11 +532,17 @@ public partial class NotchWindow
                     return false;
                 }
 
-                segment.Text.Inlines.Add(new Run("CPU ") { Foreground = SecondaryBrush() });
-                segment.Text.Inlines.Add(new Run(StatsFormat.Percent(stats.CpuUsage)));
-                segment.Text.Inlines.Add(new Run("   RAM ") { Foreground = SecondaryBrush() });
-                segment.Text.Inlines.Add(new Run(StatsFormat.Percent(stats.MemoryUsage)));
-                segment.Text.Visibility = Visibility.Visible;
+                string cpu = StatsFormat.Percent(stats.CpuUsage);
+                string memory = StatsFormat.Percent(stats.MemoryUsage);
+                if (segment.Refill(cpu + "\n" + memory))
+                {
+                    segment.Text.Inlines.Add(new Run("CPU ") { Foreground = SecondaryBrush() });
+                    segment.Text.Inlines.Add(new Run(cpu));
+                    segment.Text.Inlines.Add(new Run("   RAM ") { Foreground = SecondaryBrush() });
+                    segment.Text.Inlines.Add(new Run(memory));
+                    segment.Text.Visibility = Visibility.Visible;
+                }
+
                 return true;
 
             default:
@@ -434,37 +554,34 @@ public partial class NotchWindow
 
     private static bool FillBattery(InfoSegment segment)
     {
-        try
+        // Kept up to date by Windows' change events rather than asked three times a second.
+        if (PillBattery.Read() is not { } battery || !battery.Present)
         {
-            if (PowerManager.BatteryStatus == BatteryStatus.NotPresent)
-            {
-                return false;
-            }
-
-            int percent = Math.Clamp(PowerManager.RemainingChargePercent, 0, 100);
-            bool plugged = PowerManager.PowerSupplyStatus != PowerSupplyStatus.NotPresent;
-
-            // Segoe's battery glyphs go up in tenths: Battery0..9 at E850, Charging0..9 at E85A, and full at E83F/E83E.
-            int tenth = Math.Clamp((int)Math.Round(percent / 10.0), 0, 10);
-            char glyph = tenth == 10 ? (plugged ? '' : '') : (char)((plugged ? 0xE85A : 0xE850) + tenth);
-            segment.Set($"{percent}%", glyph: glyph.ToString());
-            if (plugged)
-            {
-                segment.Glyph.SetResourceReference(TextBlock.ForegroundProperty, "DoneBrush");
-            }
-            else if (percent <= 15)
-            {
-                segment.Glyph.SetResourceReference(TextBlock.ForegroundProperty, "DangerBrush");
-                segment.Text.SetResourceReference(TextBlock.ForegroundProperty, "DangerBrush");
-            }
-
-            return true;
-        }
-        catch (Exception)
-        {
-            // Power information is a WinRT call that can fail on unusual machines; the segment just stays away.
             return false;
         }
+
+        int percent = Math.Clamp(battery.Percent, 0, 100);
+        bool plugged = battery.Plugged;
+        if (!segment.Refill(plugged ? $"{percent}+" : $"{percent}"))
+        {
+            return true;
+        }
+
+        // Segoe's battery glyphs go up in tenths: Battery0..9 at E850, Charging0..9 at E85A, and full at E83F/E83E.
+        int tenth = Math.Clamp((int)Math.Round(percent / 10.0), 0, 10);
+        char glyph = tenth == 10 ? (plugged ? '' : '') : (char)((plugged ? 0xE85A : 0xE850) + tenth);
+        segment.Set($"{percent}%", glyph: glyph.ToString());
+        if (plugged)
+        {
+            segment.Glyph.SetResourceReference(TextBlock.ForegroundProperty, "DoneBrush");
+        }
+        else if (percent <= 15)
+        {
+            segment.Glyph.SetResourceReference(TextBlock.ForegroundProperty, "DangerBrush");
+            segment.Text.SetResourceReference(TextBlock.ForegroundProperty, "DangerBrush");
+        }
+
+        return true;
     }
 
     private bool FillAgents(InfoSegment segment, Activity? top)
@@ -475,14 +592,32 @@ public partial class NotchWindow
             return false;
         }
 
-        int working = all.Count(a => a.State == AgentState.Working);
-        int needs = all.Count(a => a.State == AgentState.NeedsInput);
-        int done = all.Count(a => a.State == AgentState.Done);
+        int working = 0, needs = 0, done = 0;
+        foreach (AgentEntry agent in all)
+        {
+            switch (agent.State)
+            {
+                case AgentState.Working:
+                    working++;
+                    break;
+                case AgentState.NeedsInput:
+                    needs++;
+                    break;
+                case AgentState.Done:
+                    done++;
+                    break;
+            }
+        }
 
         // The pill's own activity already says what one agent is doing; the strip earns its room only with more.
         if (top?.AgentState is not null && working + needs + done <= 1)
         {
             return false;
+        }
+
+        if (!segment.Refill($"{all.Count} {working} {needs} {done}"))
+        {
+            return true;
         }
 
         segment.Glyph.Text = "";
@@ -528,10 +663,16 @@ public partial class NotchWindow
 
     private bool FillEvent(InfoSegment segment, DateTimeOffset now)
     {
-        CalendarEntry? next = _calendar.Upcoming
-            .Where(e => e.End > now && !e.IsAllDay && e.Start < now.AddHours(24))
-            .OrderBy(e => e.Start)
-            .FirstOrDefault();
+        CalendarEntry? next = null;
+        foreach (CalendarEntry entry in _calendar.Upcoming)
+        {
+            // Earliest start wins; a tie keeps the first, as a stable sort would.
+            if (entry.End > now && !entry.IsAllDay && entry.Start < now.AddHours(24) && (next is null || entry.Start < next.Start))
+            {
+                next = entry;
+            }
+        }
+
         if (next is null)
         {
             return false;
@@ -541,8 +682,14 @@ public partial class NotchWindow
         string when = until <= TimeSpan.Zero ? "now"
             : until < TimeSpan.FromHours(1) ? $"in {Math.Max(1, (int)Math.Ceiling(until.TotalMinutes))}m"
             : next.Start.ToString("t");
+        bool soon = until <= TimeSpan.FromMinutes(10);
+        if (!segment.Refill(next.Title + "\n" + when + (soon ? "\n!" : "")))
+        {
+            return true;
+        }
+
         segment.Set(next.Title, when, "", maxText: 150);
-        if (until <= TimeSpan.FromMinutes(10))
+        if (soon)
         {
             segment.Secondary.SetResourceReference(TextBlock.ForegroundProperty, "AttentionBrush");
         }
@@ -563,24 +710,39 @@ public partial class NotchWindow
             return false;
         }
 
-        segment.Glyph.Text = media.IsPlaying ? "" : "";
-        segment.Glyph.Visibility = Visibility.Visible;
-        if (!centreIsMedia)
+        double fraction = 0;
+        string remaining = "";
+        if (media.HasTimeline)
         {
-            segment.Text.Text = media.Title;
-            segment.Text.MaxWidth = 130;
-            segment.Text.Visibility = Visibility.Visible;
+            TimeSpan position = media.PositionAt(now);
+            fraction = Math.Clamp(position.TotalSeconds / media.Duration.TotalSeconds, 0, 1);
+            TimeSpan left = media.Duration - position;
+            remaining = "-" + (left.TotalHours >= 1 ? left.ToString(@"h\:mm\:ss") : left.ToString(@"m\:ss"));
+        }
+
+        // The bar moves on its own every tick; it takes no room of its own, so it is no reason to lay the segment out again.
+        if (segment.Refill($"{media.IsPlaying}\n{(centreIsMedia ? "" : media.Title)}\n{media.HasTimeline}\n{remaining}"))
+        {
+            segment.Glyph.Text = media.IsPlaying ? "" : "";
+            segment.Glyph.Visibility = Visibility.Visible;
+            if (!centreIsMedia)
+            {
+                segment.Text.Text = media.Title;
+                segment.Text.MaxWidth = 130;
+                segment.Text.Visibility = Visibility.Visible;
+            }
+
+            if (media.HasTimeline)
+            {
+                segment.Bar.Visibility = Visibility.Visible;
+                segment.Secondary.Text = remaining;
+                segment.Secondary.Visibility = Visibility.Visible;
+            }
         }
 
         if (media.HasTimeline)
         {
-            TimeSpan position = media.PositionAt(now);
-            double fraction = Math.Clamp(position.TotalSeconds / media.Duration.TotalSeconds, 0, 1);
             segment.Bar.Value = fraction;
-            segment.Bar.Visibility = Visibility.Visible;
-            TimeSpan left = media.Duration - position;
-            segment.Secondary.Text = "-" + (left.TotalHours >= 1 ? left.ToString(@"h\:mm\:ss") : left.ToString(@"m\:ss"));
-            segment.Secondary.Visibility = Visibility.Visible;
         }
 
         return true;
@@ -640,6 +802,77 @@ public partial class NotchWindow
         _pillWeatherDue = DateTime.MinValue;
         _infoArrangement = "\0";
         ClearInfoStrip(keepWidth: false);
+
+        // The settings may have changed what a segment shows (the weather city, say); every one is filled afresh.
+        foreach (InfoSegment segment in _infoSegments.Values)
+        {
+            segment.Invalidate();
+        }
+
+        // Settings were saved: the Caps Lock HUD may have been switched on or off.
+        SyncCapsLockTimer();
+    }
+
+    /// <summary>Battery figures for the strip, read once and then kept up to date by Windows' change events.</summary>
+    private static class PillBattery
+    {
+        private static readonly Lock Gate = new();
+        private static (bool Present, int Percent, bool Plugged)? _state;
+        private static bool _listening;
+
+        /// <summary>The battery as last reported; null when Windows would not say, in which case it is asked again next time.</summary>
+        public static (bool Present, int Percent, bool Plugged)? Read()
+        {
+            lock (Gate)
+            {
+                if (!_listening)
+                {
+                    try
+                    {
+                        PowerManager.BatteryStatusChanged += OnChanged;
+                        PowerManager.PowerSupplyStatusChanged += OnChanged;
+                        PowerManager.RemainingChargePercentChanged += OnChanged;
+                        _listening = true;
+                    }
+                    catch (Exception)
+                    {
+                        // Power information is a WinRT call that can fail on unusual machines; then it is asked each time.
+                    }
+                }
+
+                // Without the events the cached figures could go stale, so they are only trusted while listening.
+                if (_state is null || !_listening)
+                {
+                    _state = Query();
+                }
+
+                return _state;
+            }
+        }
+
+        private static void OnChanged(object? sender, object e)
+        {
+            lock (Gate)
+            {
+                _state = Query();
+            }
+        }
+
+        private static (bool Present, int Percent, bool Plugged)? Query()
+        {
+            try
+            {
+                return (
+                    PowerManager.BatteryStatus != BatteryStatus.NotPresent,
+                    PowerManager.RemainingChargePercent,
+                    PowerManager.PowerSupplyStatus != PowerSupplyStatus.NotPresent);
+            }
+            catch (Exception)
+            {
+                // Power information is a WinRT call that can fail on unusual machines; the segment just stays away.
+                return null;
+            }
+        }
     }
 
     /// <summary>One segment: an optional glyph, its main text, a small progress bar and a second, quieter text.</summary>
@@ -697,6 +930,42 @@ public partial class NotchWindow
         public ProgressBar Bar { get; }
 
         public TextBlock Secondary { get; }
+
+        /// <summary>Set when what the segment shows changed since it was last measured.</summary>
+        public bool NeedsMeasure { get; set; } = true;
+
+        /// <summary>The width it was last measured at, rounded up to the step.</summary>
+        public double Width { get; set; }
+
+        /// <summary>For a plugin's segment: whether the item it was last filled from had anything to show.</summary>
+        public bool Shows { get; set; }
+
+        /// <summary>What the segment was last filled from, and under which theme.</summary>
+        private object? _filledFrom;
+        private int _filledTheme;
+
+        /// <summary>
+        /// True when the segment must be filled again because <paramref name="source"/> (text that says what it
+        /// shows, or the plugin's item itself) or the theme changed; it is then cleared, ready to be filled. False
+        /// when it shows that already, and is left alone.
+        /// </summary>
+        public bool Refill(object source)
+        {
+            bool same = source is string text ? _filledFrom is string old && text == old : ReferenceEquals(source, _filledFrom);
+            if (same && _filledTheme == ThemeManager.Generation)
+            {
+                return false;
+            }
+
+            _filledFrom = source;
+            _filledTheme = ThemeManager.Generation;
+            NeedsMeasure = true;
+            Reset();
+            return true;
+        }
+
+        /// <summary>Makes the next <see cref="Refill"/> fill the segment whatever it is given.</summary>
+        public void Invalidate() => _filledFrom = null;
 
         public void Reset()
         {

@@ -172,10 +172,7 @@ public partial class NotchWindow
         if (!ReferenceEquals(top.Image, _compactArtBytes))
         {
             _compactArtBytes = top.Image;
-            ImageSource? art = ImageLoader.Decode(top.Image, 64);
-            CompactArt.Background = ImageLoader.ToCoverBrush(art);
-            _artAccent = ImageLoader.AccentOf(art);
-            _artSecondAccent = ImageLoader.AccentOfHalf(art, right: true);
+            LoadCompactArt(top.Image);
         }
 
         // Left: album art when there is some, else the agent's logo, else the glyph.
@@ -269,6 +266,44 @@ public partial class NotchWindow
         {
             _mediaPillWidth = MeasureMediaPill();
         }
+    }
+
+    /// <summary>
+    /// Decodes the pill's artwork and takes its colours off the UI thread, where a large cover took a frame or two,
+    /// and puts them in the pill if it still shows the same art by then. Until they arrive the pill keeps what it had.
+    /// </summary>
+    private void LoadCompactArt(byte[]? bytes)
+    {
+        if (bytes is null || bytes.Length == 0)
+        {
+            CompactArt.Background = null;
+            _artAccent = null;
+            _artSecondAccent = null;
+            return;
+        }
+
+        _ = Task.Run(() =>
+        {
+            // Frozen, so they can be handed to the UI thread; both colours come from the same small copy.
+            ImageSource? art = ImageLoader.Decode(bytes, 64);
+            Brush? cover = ImageLoader.ToCoverBrush(art);
+            GlowColor? accent = ImageLoader.AccentOf(art);
+            GlowColor? second = ImageLoader.AccentOfHalf(art, right: true);
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (!ReferenceEquals(bytes, _compactArtBytes))
+                {
+                    return;
+                }
+
+                CompactArt.Background = cover;
+                _artAccent = accent;
+                _artSecondAccent = second;
+
+                // The art shows now, and the glow and the bars take its colours.
+                Refresh();
+            });
+        });
     }
 
     /// <summary>

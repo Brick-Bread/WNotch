@@ -43,8 +43,9 @@ public partial class NotchWindow
 
     private readonly CapsLockHudTracker _capsLock = new();
 
-    // No keyboard hook: those slow every keystroke down and look like a cheat to some games.
-    private readonly DispatcherTimer _capsLockTimer = new() { Interval = TimeSpan.FromMilliseconds(150) };
+    // No keyboard hook: those slow every keystroke down and look like a cheat to some games. A quarter second is
+    // still quicker than anyone looks up after pressing the key, and it only runs while the HUD is wanted.
+    private readonly DispatcherTimer _capsLockTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
 
     private bool _hotkeyRegistered;
 
@@ -63,7 +64,27 @@ public partial class NotchWindow
                 _activities.Publish(hud);
             }
         };
-        _capsLockTimer.Start();
+        SyncCapsLockTimer();
+    }
+
+    /// <summary>Polls Caps Lock only while its HUD is switched on. Called at start and whenever settings are saved.</summary>
+    private void SyncCapsLockTimer()
+    {
+        if (_settings.ShowCapsLock == _capsLockTimer.IsEnabled)
+        {
+            return;
+        }
+
+        if (_settings.ShowCapsLock)
+        {
+            // A new baseline, so a key pressed while the HUD was off does not show up as a change now.
+            _capsLock.Update(Keyboard.IsCapsLockOn);
+            _capsLockTimer.Start();
+        }
+        else
+        {
+            _capsLockTimer.Stop();
+        }
     }
 
     /// <summary>Registers the hotkey from the settings in place of the one registered before.</summary>

@@ -24,6 +24,19 @@ public partial class NotchWindow
 
     private bool _clipboardRegistered;
 
+    /// <summary>A picture too large to keep whole is made no larger than this on its longest side, so it is kept at all.</summary>
+    private const int MaxClipboardPicture = 1920;
+
+    /// <summary>Set when the history changed while the Clipboard tab was not on screen; it is listed again when it shows.</summary>
+    private bool _clipboardTabStale;
+
+    /// <summary>What the tab lists now, and for which search, so a change that leaves it the same leaves the list alone.</summary>
+    private ClipboardItem[] _clipboardListed = [];
+    private string? _clipboardListedFilter;
+
+    /// <summary>The rows made for items, kept while the items are listed so their thumbnails are decoded once.</summary>
+    private Dictionary<ClipboardItem, ClipboardRow> _clipboardRows = new(ReferenceEqualityComparer.Instance);
+
     /// <summary>Set only while the website's pictures are made, so the tab can be shown with made-up content.</summary>
     private bool _clipboardDemo;
     private uint _ownClipboardChange;
@@ -42,6 +55,15 @@ public partial class NotchWindow
             SaveClipboardPins();
         };
         TabClipboard.Checked += (_, _) => SelectTab(NotchTab.Clipboard);
+
+        // The tab's list is only made while it can be seen (the open notch, on this tab); see UpdateClipboardList.
+        ClipboardPanel.IsVisibleChanged += (_, _) =>
+        {
+            if (ClipboardPanel.IsVisible && _clipboardTabStale)
+            {
+                UpdateClipboardList();
+            }
+        };
     }
 
     /// <summary>Starts or stops keeping the history to match the setting. Called when the window is made and after settings are saved.</summary>
@@ -136,7 +158,7 @@ public partial class NotchWindow
         {
             if (Clipboard.GetImage() is { } image)
             {
-                _clipboard.AddImage(EncodePng(image), now, source);
+                _ = AddPictureAsync(image, now, source);
             }
         }
         else if (Clipboard.ContainsText())
@@ -145,29 +167,81 @@ public partial class NotchWindow
         }
     }
 
+    /// <summary>
+    /// Keeps a copied picture. Making the PNG of a large screenshot takes a while, so it is done off the UI thread,
+    /// which a frozen bitmap may be handed to. It keeps the time it was copied at, so it still sorts where it belongs.
+    /// </summary>
+    private async Task AddPictureAsync(BitmapSource image, DateTime copiedAt, string? source)
+    {
+        byte[]? png;
+        if (image.CanFreeze)
+        {
+            image.Freeze();
+            png = await Task.Run(() => EncodePng(image));
+        }
+        else
+        {
+            png = EncodePng(image);
+        }
+
+        // Switched off while the picture was being made: the history was forgotten, and must stay so.
+        if (_clipboardRegistered)
+        {
+            _clipboard.AddImage(png, copiedAt, source);
+        }
+    }
+
+    /// <summary>
+    /// The picture as PNG, exactly as copied, so it pastes back as it was. Only one that comes out larger than the
+    /// history takes is made smaller, to <see cref="MaxClipboardPicture"/> on its longest side.
+    /// </summary>
     private static byte[]? EncodePng(BitmapSource image)
     {
         try
         {
+            byte[] whole = Encode(image);
+            if (whole.Length <= ClipboardHistory.MaxImageBytes)
+            {
+                return whole;
+            }
+
+            int longest = Math.Max(image.PixelWidth, image.PixelHeight);
+            if (longest > MaxClipboardPicture)
+            {
+                double scale = (double)MaxClipboardPicture / longest;
+                image = new TransformedBitmap(image, new ScaleTransform(scale, scale));
+            }
+
+            return Encode(image);
+        }
+        catch (Exception e) when (e is IOException or NotSupportedException or ArgumentException or InvalidOperationException)
+        {
+            return null;
+        }
+
+        static byte[] Encode(BitmapSource picture)
+        {
             var encoder = new PngBitmapEncoder();
-            encoder.Frames.Add(BitmapFrame.Create(image));
+            encoder.Frames.Add(BitmapFrame.Create(picture));
             using var buffer = new MemoryStream();
             encoder.Save(buffer);
             return buffer.ToArray();
-        }
-        catch (Exception e) when (e is IOException or NotSupportedException or ArgumentException)
-        {
-            return null;
         }
     }
 
     private void UpdateClipboardList()
     {
-        string? filter = ClipboardSearch.Text;
-        ClipboardItem[] items = [.. _clipboard.Snapshot(filter)];
-        ClipboardList.ItemsSource = items.Select(item => new ClipboardRow(item)).ToList();
-        ClipboardEmpty.Visibility = items.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        ClipboardEmpty.Text = string.IsNullOrWhiteSpace(filter) ? "Things you copy will show up here" : "Nothing matches";
+        // The tab's list, with a template and thumbnail for each item, is only made while it shows; a copy made
+        // with the notch closed just marks it. The Home widget keeps up, as its rows set how tall Home opens.
+        if (ClipboardPanel.IsVisible)
+        {
+            _clipboardTabStale = false;
+            ListClipboard();
+        }
+        else
+        {
+            _clipboardTabStale = true;
+        }
 
         foreach (HomeView view in HomeViewsOf<ClipboardView>())
         {
@@ -175,6 +249,31 @@ public partial class NotchWindow
         }
 
         HomeContentChanged();
+    }
+
+    private void ListClipboard()
+    {
+        string? filter = ClipboardSearch.Text;
+        ClipboardItem[] items = [.. _clipboard.Snapshot(filter)];
+        ClipboardEmpty.Visibility = items.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ClipboardEmpty.Text = string.IsNullOrWhiteSpace(filter) ? "Things you copy will show up here" : "Nothing matches";
+
+        // Items are records that change by being replaced, so the same items in the same order list the same.
+        if (filter == _clipboardListedFilter && items.AsSpan().SequenceEqual(_clipboardListed, ReferenceEqualityComparer.Instance))
+        {
+            return;
+        }
+
+        _clipboardListed = items;
+        _clipboardListedFilter = filter;
+        var rows = new Dictionary<ClipboardItem, ClipboardRow>(items.Length, ReferenceEqualityComparer.Instance);
+        foreach (ClipboardItem item in items)
+        {
+            rows[item] = _clipboardRows.TryGetValue(item, out ClipboardRow? row) ? row : new ClipboardRow(item);
+        }
+
+        _clipboardRows = rows;
+        ClipboardList.ItemsSource = items.Select(item => rows[item]).ToList();
     }
 
     private void SaveClipboardPins() => ClipboardPins.Save(_clipboardPinsFile, _clipboard.Snapshot());
@@ -259,6 +358,9 @@ public partial class NotchWindow
         }
     }
 
+    /// <summary>A decoded thumbnail, or none when the picture would not decode.</summary>
+    private sealed record DecodedThumbnail(ImageSource? Picture);
+
     /// <summary>One row of the clipboard list.</summary>
     private sealed class ClipboardRow(ClipboardItem item)
     {
@@ -275,6 +377,10 @@ public partial class NotchWindow
             _ => "",
         };
 
+        /// <summary>
+        /// A small copy of the picture, decoded the first time it is asked for and then kept with its bytes: pinning
+        /// an item makes a new item with the same picture, which keeps its thumbnail.
+        /// </summary>
         public ImageSource? Thumbnail
         {
             get
@@ -284,21 +390,29 @@ public partial class NotchWindow
                     return null;
                 }
 
-                try
-                {
-                    var picture = new BitmapImage();
-                    picture.BeginInit();
-                    picture.StreamSource = new MemoryStream(Item.Image);
-                    picture.DecodePixelWidth = 64;
-                    picture.CacheOption = BitmapCacheOption.OnLoad;
-                    picture.EndInit();
-                    picture.Freeze();
-                    return picture;
-                }
-                catch (Exception e) when (e is NotSupportedException or IOException or InvalidOperationException)
-                {
-                    return null;
-                }
+                return Thumbnails.GetValue(Item.Image, Decode).Picture;
+            }
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<byte[], DecodedThumbnail> Thumbnails = new();
+
+        private static DecodedThumbnail Decode(byte[] png)
+        {
+            try
+            {
+                var picture = new BitmapImage();
+                picture.BeginInit();
+                picture.StreamSource = new MemoryStream(png);
+                picture.DecodePixelWidth = 64;
+                picture.CacheOption = BitmapCacheOption.OnLoad;
+                picture.EndInit();
+                picture.Freeze();
+                return new DecodedThumbnail(picture);
+            }
+            catch (Exception e) when (e is NotSupportedException or IOException or InvalidOperationException)
+            {
+                // Remembered as having none, so a picture that will not decode is not tried again on every look.
+                return new DecodedThumbnail(null);
             }
         }
 

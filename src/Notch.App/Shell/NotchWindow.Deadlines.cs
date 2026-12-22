@@ -48,8 +48,8 @@ public partial class NotchWindow
             HomeContentChanged();
         });
         _calendar.Changed += (_, _) => _deadlines.SetCalendar(_calendar.Deadlines);
+        // Started by UpdateDeadlines while there is a deadline to watch; every change to the board runs that.
         _deadlineTimer.Tick += (_, _) => UpdateDeadlines();
-        _deadlineTimer.Start();
         OfferDeadlinesWidget();
         UpdateDeadlines();
     }
@@ -77,9 +77,13 @@ public partial class NotchWindow
     {
         DateTimeOffset now = DateTimeOffset.Now;
         TimeSpan near = DeadlineNear;
+        IReadOnlyList<Deadline> all = _deadlines.All();
+
+        // With no deadline at all nothing can come due, so the timer rests until the board changes.
+        _deadlineTimer.IsEnabled = all.Count > 0;
 
         // Checked even with alerts off, so switching them on does not announce what went by meanwhile.
-        IReadOnlyList<DeadlineAlert> alerts = _deadlineAlerts.Check(_deadlines.All(), now, d => _deadlines.SnoozedUntil(d) is not null);
+        IReadOnlyList<DeadlineAlert> alerts = _deadlineAlerts.Check(all, now, d => _deadlines.SnoozedUntil(d) is not null);
         if (alerts.Count > 0 && _settings.DeadlineAlerts)
         {
             DeadlineAlert alert = alerts.MaxBy(a => a.Milestone)!;

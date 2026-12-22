@@ -21,6 +21,9 @@ let theme = themes.dark;
 const defaultFont = '"Cascadia Mono", "Cascadia Code", Consolas, monospace';
 let fontFamily = defaultFont;
 
+// The host says when the Terminal tab is out of sight; a cursor nobody sees need not keep blinking.
+let visible = true;
+
 // `palette` comes from a plugin theme and holds any of: xterm theme colours, and `fontFamily`.
 // What it leaves out is taken from the dark or light colours above.
 function applyTheme(light, palette) {
@@ -63,7 +66,7 @@ function createSession(id) {
   const terminal = new Terminal({
     fontFamily,
     fontSize: 13,
-    cursorBlink: true,
+    cursorBlink: visible,
     scrollback: 5000,
     theme,
   });
@@ -140,6 +143,12 @@ window.chrome.webview.addEventListener('message', event => {
       break;
     case 'theme':
       applyTheme(message.light, message.palette);
+      break;
+    case 'visible':
+      visible = message.visible;
+      for (const each of sessions.values()) {
+        each.terminal.options.cursorBlink = visible;
+      }
       break;
   }
 });

@@ -639,22 +639,29 @@ internal sealed class PageBlocks(Panel host)
     {
         var image = new Image { HorizontalAlignment = HorizontalAlignment.Left, Stretch = Stretch.Uniform, Margin = new Thickness(0, 0, 0, 10) };
         byte[]? shown = null;
+        double shownHeight = 0;
 
         void Apply(PluginBlock block)
         {
             var b = (PluginImage)block;
-            image.Height = Math.Clamp(b.Height, 20, 400);
-            if (ReferenceEquals(shown, b.Data))
+            double height = Math.Clamp(b.Height, 20, 400);
+            image.Height = height;
+            if (ReferenceEquals(shown, b.Data) && height == shownHeight)
             {
                 return;
             }
 
             shown = b.Data;
+            shownHeight = height;
             try
             {
+                // Decoded at the height it is shown, in the display's pixels, rather than whole: a plugin's
+                // photo may be many times larger than the few hundred pixels it takes on the page.
+                double scale = Application.Current?.MainWindow is { } window ? VisualTreeHelper.GetDpi(window).DpiScaleY : 1;
                 var bitmap = new BitmapImage();
                 bitmap.BeginInit();
                 bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                bitmap.DecodePixelHeight = (int)Math.Ceiling(height * Math.Max(1, scale));
                 bitmap.StreamSource = new MemoryStream(b.Data);
                 bitmap.EndInit();
                 bitmap.Freeze();

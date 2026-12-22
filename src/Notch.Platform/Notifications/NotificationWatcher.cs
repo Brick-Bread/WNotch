@@ -12,7 +12,19 @@ public sealed class NotificationWatcher : IDisposable
 {
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
 
+    /// <summary>After this many looks in a row without anything new, Windows is asked less often, until something comes.</summary>
+    private const int QuietPolls = 5;
+    private static readonly TimeSpan QuietPollInterval = TimeSpan.FromSeconds(4);
+
     private readonly NotificationDiff _diff = new();
+
+    /// <summary>
+    /// Notifications already read, by id: one stays in the action centre for many polls, and reading its texts
+    /// is several calls into Windows each, so only ones with a new id are read.
+    /// </summary>
+    private readonly Dictionary<uint, NotificationInfo> _described = [];
+    private readonly HashSet<uint> _present = [];
+    private readonly List<NotificationInfo> _current = [];
     private CancellationTokenSource? _stop;
 
     /// <summary>Raised on a background thread for each new notification.</summary>
@@ -39,6 +51,7 @@ public sealed class NotificationWatcher : IDisposable
             }
 
             _diff.Reset();
+            _described.Clear();
             _stop = new CancellationTokenSource();
             CancellationToken token = _stop.Token;
             _ = Task.Run(() => PollAsync(listener, token), token);
@@ -61,16 +74,19 @@ public sealed class NotificationWatcher : IDisposable
 
     private async Task PollAsync(UserNotificationListener listener, CancellationToken token)
     {
+        int quiet = 0;
         while (!token.IsCancellationRequested)
         {
             try
             {
                 IReadOnlyList<UserNotification> toasts = await listener.GetNotificationsAsync(NotificationKinds.Toast);
-                NotificationInfo[] current = [.. toasts.Select(Describe).OfType<NotificationInfo>()];
-                foreach (NotificationInfo fresh in _diff.Fresh(current))
+                IReadOnlyList<NotificationInfo> fresh = _diff.Fresh(Current(toasts));
+                foreach (NotificationInfo notification in fresh)
                 {
-                    Received?.Invoke(fresh);
+                    Received?.Invoke(notification);
                 }
+
+                quiet = fresh.Count > 0 ? 0 : quiet + 1;
             }
             catch (Exception e) when (e is InvalidOperationException or System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
             {
@@ -79,13 +95,60 @@ public sealed class NotificationWatcher : IDisposable
 
             try
             {
-                await Task.Delay(PollInterval, token);
+                await Task.Delay(quiet >= QuietPolls ? QuietPollInterval : PollInterval, token);
             }
             catch (OperationCanceledException)
             {
                 return;
             }
         }
+    }
+
+    /// <summary>
+    /// What is in the action centre now, as the diff wants it. A notification read before is taken from
+    /// <see cref="_described"/>; one that could not be read is tried again next time, as before.
+    /// </summary>
+    private List<NotificationInfo> Current(IReadOnlyList<UserNotification> toasts)
+    {
+        _current.Clear();
+        _present.Clear();
+        foreach (UserNotification toast in toasts)
+        {
+            uint id;
+            try
+            {
+                id = toast.Id;
+            }
+            catch (Exception e) when (e is InvalidOperationException or System.Runtime.InteropServices.COMException)
+            {
+                continue;
+            }
+
+            _present.Add(id);
+            if (!_described.TryGetValue(id, out NotificationInfo? info))
+            {
+                info = Describe(toast);
+                if (info is null)
+                {
+                    continue;
+                }
+
+                _described[id] = info;
+            }
+
+            _current.Add(info);
+        }
+
+        // Forget ones that were dismissed, so the cache does not grow and an id that comes back is read again.
+        foreach (uint gone in _described.Keys)
+        {
+            if (!_present.Contains(gone))
+            {
+                _described.Remove(gone);
+            }
+        }
+
+        return _current;
     }
 
     private static NotificationInfo? Describe(UserNotification notification)

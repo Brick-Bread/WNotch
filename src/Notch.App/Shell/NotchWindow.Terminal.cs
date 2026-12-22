@@ -76,7 +76,8 @@ public partial class NotchWindow
 
     private void InitializeTerminal()
     {
-        TerminalHost.Child = _terminal.Bridge.Control;
+        // The WebView2 is put there when the first session opens.
+        _terminal.Bridge.Host = TerminalHost;
         SessionStrip.ItemsSource = _terminal.Sessions;
         _terminal.Sessions.CollectionChanged += (_, _) => UpdateTerminalEmpty();
 
@@ -94,9 +95,31 @@ public partial class NotchWindow
         OpenSettingsButton.Click += (_, _) => SettingsRequested?.Invoke();
         TerminalFolder.Click += (_, _) => ShowFolderMenu();
 
-        _terminalFolder = _settings.RecentFolders.FirstOrDefault(Directory.Exists)
-            ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        // Checking the recent folders can hang for seconds on a network or USB drive that is gone, so the
+        // window starts in the user's folder and moves to the most recent one that exists once that is known.
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        _terminalFolder = home;
         UpdateFolderButton();
+        string[] recent = [.. _settings.RecentFolders];
+        _ = Task.Run(() =>
+        {
+            if (recent.FirstOrDefault(Directory.Exists) is { } folder)
+            {
+                Dispatcher.BeginInvoke(() =>
+                {
+                    // Unless the user picked a folder in the meantime.
+                    if (ReferenceEquals(_terminalFolder, home))
+                    {
+                        _terminalFolder = folder;
+                        UpdateFolderButton();
+                        if (_tab == NotchTab.Terminal)
+                        {
+                            RefreshLibrary();
+                        }
+                    }
+                });
+            }
+        });
 
         // Clicking another window is how the user leaves a focused terminal.
         Deactivated += (_, _) => CloseForClickAway();
@@ -123,32 +146,52 @@ public partial class NotchWindow
             TerminalLaunchers.Children.Add(button);
         }
 
-        // OpenChamber is not a terminal program, but a folder picked here can be opened in it too.
-        if (Notch.App.Agents.OpenChamberLauncher.IsInstalled())
+        // Looking for OpenChamber reads the registry and the disk, so it is done off the UI thread and its
+        // button added after the others. A newer call of this method replaces the buttons and looks again.
+        int generation = ++_launcherGeneration;
+        _ = Task.Run(() =>
         {
-            var openChamber = new Button
+            if (Notch.App.Agents.OpenChamberLauncher.IsInstalled())
             {
-                Style = style,
-                Content = "OpenChamber ↗",
-                ToolTip = "Open this folder in a new OpenChamber session",
-            };
-            openChamber.Click += async (_, _) =>
-            {
-                openChamber.IsEnabled = false;
-                try
+                Dispatcher.BeginInvoke(() =>
                 {
-                    if (!await Notch.App.Agents.OpenChamberLauncher.OpenFolderAsync(_terminalFolder))
+                    if (generation == _launcherGeneration)
                     {
-                        Notice("notice.openchamber", "Opened OpenChamber", "Pick the folder there; Notch could not open it for you");
+                        AddOpenChamberLauncher(style);
                     }
-                }
-                finally
+                });
+            }
+        });
+    }
+
+    /// <summary>Counts the times the launcher buttons were drawn, so a late OpenChamber check for an older set is dropped.</summary>
+    private int _launcherGeneration;
+
+    /// <summary>OpenChamber is not a terminal program, but a folder picked here can be opened in it too.</summary>
+    private void AddOpenChamberLauncher(Style style)
+    {
+        var openChamber = new Button
+        {
+            Style = style,
+            Content = "OpenChamber ↗",
+            ToolTip = "Open this folder in a new OpenChamber session",
+        };
+        openChamber.Click += async (_, _) =>
+        {
+            openChamber.IsEnabled = false;
+            try
+            {
+                if (!await Notch.App.Agents.OpenChamberLauncher.OpenFolderAsync(_terminalFolder))
                 {
-                    openChamber.IsEnabled = true;
+                    Notice("notice.openchamber", "Opened OpenChamber", "Pick the folder there; Notch could not open it for you");
                 }
-            };
-            TerminalLaunchers.Children.Add(openChamber);
-        }
+            }
+            finally
+            {
+                openChamber.IsEnabled = true;
+            }
+        };
+        TerminalLaunchers.Children.Add(openChamber);
     }
 
     /// <summary>

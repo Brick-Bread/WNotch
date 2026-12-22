@@ -50,6 +50,10 @@ public sealed class PluginManager : IDisposable
     private const string LogSource = "notch";
 
     private readonly Lock _gate = new();
+
+    /// <summary>Set under <see cref="_gate"/> while <see cref="SetEnabled"/> goes through the plugins; see <see cref="Refusal"/>.</summary>
+    private bool _inEnabledPass;
+    private IReadOnlyList<Checks.Revocation>? _passRevocations;
     private readonly List<Slot> _slots = [];
     private readonly HashSet<string> _pinnedDirectories = new(StringComparer.OrdinalIgnoreCase);
     private readonly string _dataDirectory;
@@ -234,37 +238,46 @@ public sealed class PluginManager : IDisposable
             }
 
             HashSet<string> enabled = [.. pluginIds];
-            foreach (Slot slot in _slots)
+            _inEnabledPass = true;
+            try
             {
-                if (slot.Manifest is null)
+                foreach (Slot slot in _slots)
                 {
-                    continue;
+                    if (slot.Manifest is null)
+                    {
+                        continue;
+                    }
+
+                    bool wanted = slot.Pinned || slot.BuiltIn || enabled.Contains(slot.Manifest.Id);
+                    if (SafeMode && wanted && slot.Status == PluginStatus.Disabled)
+                    {
+                        slot.Error = "Safe mode: plugins are switched off until Notch is started normally.";
+                        continue;
+                    }
+
+                    switch (slot.Status)
+                    {
+                        case PluginStatus.Disabled when wanted:
+                            slot.Error = null;
+                            Start(slot, slot.Manifest);
+                            break;
+
+                        case PluginStatus.Running when !wanted:
+                            Stop(slot);
+                            break;
+
+                        // Switching a failed plugin off and on again is how the user retries it.
+                        case PluginStatus.Failed when !wanted:
+                            slot.Status = PluginStatus.Disabled;
+                            slot.Error = null;
+                            break;
+                    }
                 }
-
-                bool wanted = slot.Pinned || slot.BuiltIn || enabled.Contains(slot.Manifest.Id);
-                if (SafeMode && wanted && slot.Status == PluginStatus.Disabled)
-                {
-                    slot.Error = "Safe mode: plugins are switched off until Notch is started normally.";
-                    continue;
-                }
-
-                switch (slot.Status)
-                {
-                    case PluginStatus.Disabled when wanted:
-                        slot.Error = null;
-                        Start(slot, slot.Manifest);
-                        break;
-
-                    case PluginStatus.Running when !wanted:
-                        Stop(slot);
-                        break;
-
-                    // Switching a failed plugin off and on again is how the user retries it.
-                    case PluginStatus.Failed when !wanted:
-                        slot.Status = PluginStatus.Disabled;
-                        slot.Error = null;
-                        break;
-                }
+            }
+            finally
+            {
+                _inEnabledPass = false;
+                _passRevocations = null;
             }
         }
 
@@ -701,8 +714,10 @@ public sealed class PluginManager : IDisposable
         }
 
         string hash = PluginTrustStore.TreeHash(slot.Directory);
+
+        // Reading the list parses the whole cached plugin registry, so one SetEnabled reads it once for all the plugins it starts.
         if (_checks.Revocations is { } revocations
-            && PluginRevocations.Find(revocations(), manifest.Id, hash) is { } revoked)
+            && PluginRevocations.Find(_inEnabledPass ? (_passRevocations ??= revocations()) : revocations(), manifest.Id, hash) is { } revoked)
         {
             _checks.Audit.Record(manifest.Id, PluginAuditKinds.Revoked, revoked.Reason);
             return "Withdrawn by the plugin list" + (revoked.Reason.Length > 0 ? ": " + revoked.Reason : ".");

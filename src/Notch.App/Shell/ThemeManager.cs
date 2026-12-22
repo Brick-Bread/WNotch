@@ -166,6 +166,7 @@ internal static class ThemeManager
 
         // A theme that defines its own accent keeps it; otherwise the user's accent colour is laid over the theme.
         ApplyAccent(plugin is not null && Defines(plugin, "AccentBrush") ? null : GlowColor.FromName(settings.AccentColor));
+        Generation++;
         Changed?.Invoke();
     }
 
@@ -177,10 +178,34 @@ internal static class ThemeManager
             color = color.OnLight();
         }
 
+        // The same frozen brush for the same colour: WPF sees an assignment of the brush already there as no change,
+        // so a refresh that sets the same colour again redraws nothing.
+        uint argb = ((uint)alpha << 24) | ((uint)color.R << 16) | ((uint)color.G << 8) | color.B;
+        if (BrushCache.TryGetValue(argb, out SolidColorBrush? cached))
+        {
+            return cached;
+        }
+
         var brush = new SolidColorBrush(Color.FromArgb(alpha, color.R, color.G, color.B));
         brush.Freeze();
+
+        // Plugins may ask for any colour; a bound keeps the cache from growing without end.
+        if (BrushCache.Count >= MaxCachedBrushes)
+        {
+            BrushCache.Clear();
+        }
+
+        BrushCache[argb] = brush;
         return brush;
     }
+
+    private const int MaxCachedBrushes = 512;
+
+    /// <summary>Goes up each time a theme is applied, so what was coloured or measured under the last one can tell it is out of date.</summary>
+    public static int Generation { get; private set; }
+
+    /// <summary>Frozen brushes by their colour, alpha included; frozen brushes may be shared between threads.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<uint, SolidColorBrush> BrushCache = new();
 
     /// <summary>
     /// How the terminal should look under the plugin theme or look in effect: xterm colours taken from the

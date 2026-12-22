@@ -90,8 +90,9 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid x:Name="Surface" RenderTransformOrigin="0.5,0.5">
+                        <!-- Collapsed rather than only see-through while not lit: a shadow is drawn even at opacity 0. -->
                         <Border x:Name="Halo" CornerRadius="{DynamicResource ControlRadius}" Background="{DynamicResource WindowBrush}"
-                                Opacity="0">
+                                Opacity="0" Visibility="Collapsed">
                             <Border.Effect>
                                 <DropShadowEffect Color="#2D5BFF" BlurRadius="14" ShadowDepth="0" Opacity="0.7" />
                             </Border.Effect>
@@ -106,6 +107,7 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Halo" Property="Opacity" Value="1" />
+                            <Setter TargetName="Halo" Property="Visibility" Value="Visible" />
                             <Setter TargetName="Wash" Property="Opacity" Value="0.06" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">

@@ -12,7 +12,18 @@
     <ApplicationIcon>Assets\notch.ico</ApplicationIcon>
     <!-- Notch.Hook.exe is published into the same folder with the same runtime settings; see release.yml. -->
     <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
+    <!-- The WebView2 package's XML documentation is for the IDE; the published app does not need it. -->
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+    <!-- Tiered PGO instruments methods and compiles them again in the first seconds; for a UI app that mostly
+         waits, the extra JIT work at startup costs more than the slightly faster code it buys later. -->
+    <TieredPGO>false</TieredPGO>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The Windows SDK projection is ~25 MB of IL, of which Notch calls a handful of methods; compiled ahead
+         of time it would roughly double in size for little gain, so it is left to the JIT. -->
+    <PublishReadyToRunExclude Include="Microsoft.Windows.SDK.NET.dll" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Notch.Core\Notch.Core.csproj" />
@@ -21,7 +32,8 @@
     <ProjectReference Include="..\Notch.Hook\Notch.Hook.csproj" />
     <ProjectReference Include="..\Notch.Cli\Notch.Cli.csproj" />
     <!-- Not used as a library either: built so ShipBuiltInPlugins can copy it into the plugins folder. -->
-    <ProjectReference Include="..\..\builtin\NewAgeTheme\NewAgeTheme.csproj" ReferenceOutputAssembly="false" />
+    <!-- Private="false" also keeps its own files (plugin.json, themes) out of Notch's folder: they belong in plugins\new-age only. -->
+    <ProjectReference Include="..\..\builtin\NewAgeTheme\NewAgeTheme.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
   <!-- The plugins that ship with Notch go in plugins\<name> next to Notch.exe, in the build and in what is

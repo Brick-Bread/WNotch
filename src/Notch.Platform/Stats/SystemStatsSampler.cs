@@ -31,6 +31,20 @@ public sealed partial class SystemStatsSampler
     private bool _cpuTemperatureUnavailable;
     private bool _gpuTemperatureUnavailable;
 
+    /// <summary>The thermal zones change slowly and reading them takes a while, so they are read only this often.</summary>
+    private static readonly TimeSpan ThermalEvery = TimeSpan.FromSeconds(5);
+    private TimeSpan _thermalDue = TimeSpan.MinValue;
+    private double? _lastCpuTemperature;
+
+    /// <summary>The persistent GPU query, made at the first GPU reading; see <see cref="GpuQuery"/>.</summary>
+    private GpuQuery? _gpuQuery;
+    private GpuQuery? _nextGpuQuery;
+    private bool _gpuQueryFailed;
+    private TimeSpan _gpuQueryDue;
+
+    /// <summary>How often a fresh GPU query is made, to take in engines of programs that started since.</summary>
+    private static readonly TimeSpan GpuQueryEvery = TimeSpan.FromSeconds(10);
+
     public SystemStats Sample()
     {
         (long used, long total) = ReadMemory();
@@ -49,6 +63,17 @@ public sealed partial class SystemStatsSampler
     }
 
     /// <summary>
+    /// Just processor and memory use, for the pill: two quick calls, without the GPU counters, network and
+    /// temperatures a full <see cref="Sample"/> reads. The other figures are left at zero or null. The processor
+    /// figure is measured since the previous call to either method.
+    /// </summary>
+    public SystemStats SampleCpuAndMemory()
+    {
+        (long used, long total) = ReadMemory();
+        return new SystemStats(ReadCpu(), used, total, null, 0, 0, null);
+    }
+
+    /// <summary>
     /// The hottest ACPI thermal zone, which on most PCs is the processor's. Windows publishes it as a performance
     /// counter in kelvin, which needs no administrator rights (unlike the WMI class with the same numbers).
     /// </summary>
@@ -59,6 +84,19 @@ public sealed partial class SystemStatsSampler
             return null;
         }
 
+        TimeSpan now = _clock.Elapsed;
+        if (now < _thermalDue)
+        {
+            return _lastCpuTemperature;
+        }
+
+        _thermalDue = now + ThermalEvery;
+        _lastCpuTemperature = ReadThermalZones();
+        return _lastCpuTemperature;
+    }
+
+    private double? ReadThermalZones()
+    {
         try
         {
             InstanceDataCollection? zones = new PerformanceCounterCategory(ThermalCategory).ReadCategory()[ThermalCounter];
@@ -209,12 +247,65 @@ public sealed partial class SystemStatsSampler
         return (down, up);
     }
 
+    /// <summary>
+    /// The GPU through the open PDH query; null when PDH failed, after which the category is read as before.
+    /// A query takes in the engines there were when it was made, so every <see cref="GpuQueryEvery"/> a fresh one
+    /// is made and given its first reading; it takes over at the next sample, which it then has a rate for.
+    /// </summary>
+    private double? ReadGpuQuery()
+    {
+        TimeSpan now = _clock.Elapsed;
+        if (_gpuQuery is null)
+        {
+            _gpuQuery = GpuQuery.TryOpen();
+            _gpuQueryDue = now + GpuQueryEvery;
+            if (_gpuQuery is null)
+            {
+                _gpuQueryFailed = true;
+                return null;
+            }
+
+            // The first sample reports zero, as a rate needs two readings.
+            return 0;
+        }
+
+        if (_nextGpuQuery is not null)
+        {
+            _gpuQuery.Dispose();
+            _gpuQuery = _nextGpuQuery;
+            _nextGpuQuery = null;
+        }
+
+        double? busiest = _gpuQuery.Read();
+        if (busiest is null)
+        {
+            _gpuQuery.Dispose();
+            _gpuQuery = null;
+            _gpuQueryFailed = true;
+            return null;
+        }
+
+        if (now >= _gpuQueryDue)
+        {
+            _gpuQueryDue = now + GpuQueryEvery;
+            _nextGpuQuery = GpuQuery.TryOpen();
+        }
+
+        return busiest;
+    }
+
     /// <summary>The busiest engine type (3D, video decode, ...) summed over all processes, as Task Manager shows it.</summary>
     private double? ReadGpu()
     {
         if (_gpuUnavailable)
         {
             return null;
+        }
+
+        // A query kept open reads only the one counter; reading the whole category every time reads them all.
+        if (!_gpuQueryFailed && ReadGpuQuery() is { } busiest)
+        {
+            return busiest;
         }
 
         try

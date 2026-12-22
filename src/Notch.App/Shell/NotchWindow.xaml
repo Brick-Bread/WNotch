@@ -30,10 +30,18 @@
              hardware. Only shown for a notch at the top; placed beside the island in ApplyShape. -->
         <Path x:Name="ShoulderLeft" Width="10" Height="10" HorizontalAlignment="Center" VerticalAlignment="Top"
               Data="M0,0 H10 V10 A10,10 0 0 0 0,0 Z" Fill="{DynamicResource IslandBrush}" IsHitTestVisible="False"
-              Visibility="Collapsed" />
+              Visibility="Collapsed">
+            <Path.RenderTransform>
+                <TranslateTransform x:Name="ShoulderLeftShift" />
+            </Path.RenderTransform>
+        </Path>
         <Path x:Name="ShoulderRight" Width="10" Height="10" HorizontalAlignment="Center" VerticalAlignment="Top"
               Data="M10,0 H0 V10 A10,10 0 0 1 10,0 Z" Fill="{DynamicResource IslandBrush}" IsHitTestVisible="False"
-              Visibility="Collapsed" />
+              Visibility="Collapsed">
+            <Path.RenderTransform>
+                <TranslateTransform x:Name="ShoulderRightShift" />
+            </Path.RenderTransform>
+        </Path>
 
         <!-- Alignment and margins of the island, the glow and the bridge are set in code from the
              position and style settings; these are the values for a notch at the top. -->
@@ -226,21 +234,13 @@
                             </Grid.ColumnDefinitions>
 
                             <!-- The artwork again, large and blurred, washing the island in its colour. -->
-                            <!-- On a canvas, which lets it spill past the card without being cut off at the card's edge. -->
+                            <!-- On a canvas, which lets it spill past the card without being cut off at the card's edge. The blur
+                                 and the soft round edge are baked into a small picture once per song (BakeMediaWash), and
+                                 stretched smoothly to this size: a live blur this large was redrawn on the processor each frame. -->
                             <Canvas Grid.ColumnSpan="2" IsHitTestVisible="False">
                                 <Border x:Name="MediaWash" Canvas.Left="-60" Canvas.Top="-50" Width="{DynamicResource MediaWashWidth}"
-                                        Height="{DynamicResource MediaWashHeight}" Opacity="{DynamicResource MediaWashOpacity}">
-                                    <Border.OpacityMask>
-                                        <RadialGradientBrush>
-                                            <GradientStop Color="#FF000000" Offset="0" />
-                                            <GradientStop Color="#66000000" Offset="0.45" />
-                                            <GradientStop Color="#00000000" Offset="1" />
-                                        </RadialGradientBrush>
-                                    </Border.OpacityMask>
-                                    <Border.Effect>
-                                        <BlurEffect Radius="40" RenderingBias="Performance" />
-                                    </Border.Effect>
-                                </Border>
+                                        Height="{DynamicResource MediaWashHeight}" Opacity="{DynamicResource MediaWashOpacity}"
+                                        RenderOptions.BitmapScalingMode="Linear" />
                             </Canvas>
 
                             <Grid Width="{DynamicResource MediaArtSize}" Height="{DynamicResource MediaArtSize}">

@@ -44,6 +44,22 @@ public class ClipboardTests
     }
 
     [Fact]
+    public void The_oldest_go_when_the_history_holds_too_much_but_the_newest_and_pins_stay()
+    {
+        var history = new ClipboardHistory(capacity: 10, maxTotalBytes: 100);
+        ClipboardItem pinned = history.AddImage(new byte[90], T)!;
+        history.SetPinned(pinned.Id, true);
+        history.AddText(new string('a', 20), T.AddSeconds(1));
+        history.AddText(new string('b', 20), T.AddSeconds(2));
+        history.AddText(new string('c', 20), T.AddSeconds(3));
+        Assert.Equal([pinned.Id], history.Snapshot().Where(i => i.Pinned).Select(i => i.Id));
+        Assert.Equal(["c", "b"], history.Snapshot().Where(i => !i.Pinned).Select(i => i.Text![..1]));
+
+        history.AddText(new string('d', 500), T.AddSeconds(4));
+        Assert.Equal(["d"], history.Snapshot().Where(i => !i.Pinned).Select(i => i.Text![..1]));
+    }
+
+    [Fact]
     public void Pinned_items_are_listed_first()
     {
         var history = new ClipboardHistory();

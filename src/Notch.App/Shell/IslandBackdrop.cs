@@ -15,9 +15,10 @@ internal enum FlushEdge
 
 /// <summary>
 /// Blurs the desktop behind the island of a glass look. Windows cannot blur behind part of a layered window
-/// such as the notch's, so this is a small window of its own: never activated, kept right under the notch's
-/// window, cut to the island's outline with a window region, and given Windows' blur-behind accent. The notch
-/// moves and reshapes it on every frame of the island's animation.
+/// such as the notch's, so this is a window of its own: never activated, kept right under the notch's window
+/// and as large as it, cut to the island's outline with a window region, and given Windows' blur-behind accent.
+/// The window is placed once for the notch's window; on every frame of the island's animation only its region
+/// changes, which is far cheaper than moving and resizing a window.
 /// </summary>
 /// <remarks>
 /// The accent is undocumented (SetWindowCompositionAttribute), so it may do nothing on some builds of Windows;
@@ -28,13 +29,16 @@ internal sealed class IslandBackdrop : IDisposable
 {
     private HwndSource? _source;
     private PixelRect _bounds;
-    private (int Width, int Height, int Radius, FlushEdge Edge) _outline;
+    private (int Left, int Top, int Width, int Height, int Radius, FlushEdge Edge) _outline;
     private bool _visible;
 
-    /// <summary>Puts the blur under <paramref name="island"/>, in physical pixels, just below the window <paramref name="notch"/>.</summary>
-    public void Show(nint notch, PixelRect island, int radius, FlushEdge edge)
+    /// <summary>
+    /// Puts the blur under <paramref name="island"/>, in physical pixels relative to <paramref name="window"/>, the
+    /// notch's window (<paramref name="notch"/>) on screen, which this one covers from just below it.
+    /// </summary>
+    public void Show(nint notch, PixelRect window, PixelRect island, int radius, FlushEdge edge)
     {
-        if (island.Width <= 2 || island.Height <= 2)
+        if (island.Width <= 2 || island.Height <= 2 || window.Width <= 0 || window.Height <= 0)
         {
             Hide();
             return;
@@ -43,21 +47,32 @@ internal sealed class IslandBackdrop : IDisposable
         _source ??= Create();
         nint hwnd = _source.Handle;
 
-        var outline = (island.Width, island.Height, radius, edge);
+        var outline = (island.Left, island.Top, island.Width, island.Height, radius, edge);
         if (outline != _outline)
         {
             _outline = outline;
 
-            // Windows owns the region once it is set, and frees it.
-            _ = SetWindowRgn(hwnd, CreateOutline(island.Width, island.Height, radius, edge), true);
+            // Windows owns the region once it is set, and frees it. Nothing of the window's own is drawn (the blur is
+            // Windows' composition behind it), so there is no need to paint it again for the new shape.
+            _ = SetWindowRgn(hwnd, CreateOutline(island.Left, island.Top, island.Width, island.Height, radius, edge), false);
         }
 
-        if (!_visible || island != _bounds)
+        if (!_visible || window != _bounds)
         {
-            // Inserted after the notch's window, which puts it in the topmost band right under it.
-            _ = SetWindowPos(hwnd, notch, island.Left, island.Top, island.Width, island.Height, SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOOWNERZORDER);
-            _bounds = island;
+            // Inserted after the notch's window, which puts it in the topmost band right under it. Only when it
+            // shows or the notch's window moved: the region alone follows the island.
+            _ = SetWindowPos(hwnd, notch, window.Left, window.Top, window.Width, window.Height, SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOOWNERZORDER);
+            _bounds = window;
             _visible = true;
+        }
+    }
+
+    /// <summary>Puts the blur back right under the notch's window, after the notch was brought to the top again.</summary>
+    public void Restack(nint notch)
+    {
+        if (_visible && _source is not null)
+        {
+            _ = SetWindowPos(_source.Handle, notch, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOMOVE | SWP_NOSIZE);
         }
     }
 
@@ -123,15 +138,20 @@ internal sealed class IslandBackdrop : IDisposable
         return source;
     }
 
-    /// <summary>The island's outline, a pixel inside it. Along a flush edge the rounded corners lie outside the window.</summary>
-    private static nint CreateOutline(int width, int height, int radius, FlushEdge edge)
+    /// <summary>
+    /// The island's outline, a pixel inside it, placed at (<paramref name="left"/>, <paramref name="top"/>) in the
+    /// window. Along a flush edge the rounded corners lie past the island, where the screen edge cuts them off.
+    /// </summary>
+    private static nint CreateOutline(int left, int top, int width, int height, int radius, FlushEdge edge)
     {
         int diameter = Math.Max(0, 2 * (radius - 1));
+        int right = left + width;
+        int bottom = top + height;
         return edge switch
         {
-            FlushEdge.Top => CreateRoundRectRgn(1, -radius, width, height, diameter, diameter),
-            FlushEdge.Bottom => CreateRoundRectRgn(1, 1, width, height + radius, diameter, diameter),
-            _ => CreateRoundRectRgn(1, 1, width, height, diameter, diameter),
+            FlushEdge.Top => CreateRoundRectRgn(left + 1, top - radius, right, bottom, diameter, diameter),
+            FlushEdge.Bottom => CreateRoundRectRgn(left + 1, top + 1, right, bottom + radius, diameter, diameter),
+            _ => CreateRoundRectRgn(left + 1, top + 1, right, bottom, diameter, diameter),
         };
     }
 
@@ -156,6 +176,8 @@ internal sealed class IslandBackdrop : IDisposable
     private const int WS_EX_NOACTIVATE = 0x08000000;
     private const int WS_EX_TOPMOST = 0x00000008;
     private const int WS_EX_TRANSPARENT = 0x00000020;
+    private const uint SWP_NOSIZE = 0x0001;
+    private const uint SWP_NOMOVE = 0x0002;
     private const uint SWP_NOACTIVATE = 0x0010;
     private const uint SWP_SHOWWINDOW = 0x0040;
     private const uint SWP_NOOWNERZORDER = 0x0200;

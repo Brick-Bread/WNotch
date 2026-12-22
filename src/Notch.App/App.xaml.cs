@@ -271,7 +271,8 @@ public partial class App : Application
             if (settings.GlobalAgentHooks)
             {
                 // The hooks must name this copy of the hook program, wherever Notch is installed now.
-                _ = Task.Run(AgentHookFiles.RefreshPaths);
+                // A few seconds in, so its disk work does not compete with the notch's first frames.
+                After(TimeSpan.FromSeconds(3), () => Task.Run(AgentHookFiles.RefreshPaths));
             }
         }
 
@@ -308,6 +309,55 @@ public partial class App : Application
         }
 
         _activities.SetSuppressed(settings.SuppressedActivityIds());
+        window.SettingsRequested += () => OpenSettings(window, settings, settingsStore);
+        _plugins.ShellState.OpenSettings = () => Dispatcher.Invoke(() => OpenSettings(window, settings, settingsStore));
+
+        // WPF draws the first frame only once this method has returned, so everything the notch does not need
+        // for it waits until the dispatcher is idle, and the rest is spread over the next few seconds.
+        bool screenshots = demo && Option(e, "--screenshots=") is not null;
+        string[] startupArguments = e.Args;
+        bool updated = HasFlag(e, UpdateService.UpdatedFlag);
+        Dispatcher.BeginInvoke(
+            () => StartAfterFirstFrame(window, settings, settingsStore, appData, startupArguments, screenshots, demo),
+            DispatcherPriority.ApplicationIdle);
+
+        // --screenshots=<folder> (with --demo) saves pictures of the notch for the website, then quits.
+        if (demo && Option(e, "--screenshots=") is { } shots)
+        {
+            // --with-settings adds pictures of each section of the settings window, for checking its look.
+            Func<SettingsWindow>? openSettings = HasFlag(e, "--with-settings")
+                ? () =>
+                {
+                    OpenSettings(window, settings, settingsStore);
+                    return _settingsWindow!;
+                }
+                : null;
+            _ = TakeScreenshotsAsync(window, shots, openSettings);
+            return;
+        }
+
+        if (updated)
+        {
+            UpdateService.AnnounceUpdated(_activities);
+        }
+        else
+        {
+            UpdateService.AnnounceFailedUpdateIfAny(_activities);
+        }
+
+        if (demo)
+        {
+            _demo = new DemoDriver(_activities);
+        }
+    }
+
+    /// <summary>
+    /// What starts once the notch is on screen: first the tray icon, plugins and the pipe a second copy talks to
+    /// (which waits a few seconds for it), then the volume and brightness pop-ups, then the update checks.
+    /// </summary>
+    private void StartAfterFirstFrame(NotchWindow window, AppSettings settings, SettingsStore settingsStore, string appData, string[] startupArguments, bool screenshots, bool demo)
+    {
+        ActivityManager activities = _activities!;
         _tray = TrayIcon.Create(
             () => OpenSettings(window, settings, settingsStore),
             () => settings.Theme,
@@ -320,11 +370,30 @@ public partial class App : Application
             },
             Shutdown);
 
-        ActivityManager activities = _activities;
-        Task.Run(() => _huds = SystemHudSources.Start(activities));
+        StartPlugins(settings, demo);
+        After(TimeSpan.FromSeconds(0.5), () => Task.Run(() => _huds = SystemHudSources.Start(activities)));
 
-        // Off the UI thread: loading assemblies and starting plugins must not delay the notch.
-        PluginManager plugins = _plugins;
+        // A screenshot run quits once its pictures are taken and talks to nothing.
+        if (screenshots)
+        {
+            return;
+        }
+
+        StartAutomation(window, settings, settingsStore, appData, startupArguments);
+
+        After(TimeSpan.FromSeconds(3), () =>
+        {
+            _updates = new UpdateService(settings, settingsStore, activities, Shutdown);
+            UpdateService updates = _updates;
+            Task.Run(updates.CleanUpDownloads);
+        });
+    }
+
+    /// <summary>Off the UI thread: loading assemblies and starting plugins must not delay the notch.</summary>
+    private void StartPlugins(AppSettings settings, bool demo)
+    {
+        ActivityManager activities = _activities!;
+        PluginManager plugins = _plugins!;
         string[] enabledPlugins = [.. settings.EnabledPlugins];
         string? startMarker = plugins.SafeMode ? null : _pluginStartMarker;
         Task.Run(async () =>
@@ -353,7 +422,7 @@ public partial class App : Application
                     Tier = ActivityTier.Transient,
                     Title = held.Count == 1 ? $"{held[0].Name} changed" : $"{held.Count} plugins changed",
                     Detail = "Review it in Settings > Plugins to run it again.",
-                    Glyph = "",
+                    Glyph = "\uE7BA",
                     Glow = new Glow(GlowColor.Orange, GlowPattern.Flash),
                     Lifetime = TimeSpan.FromSeconds(8),
                 });
@@ -373,42 +442,18 @@ public partial class App : Application
                 }
             }
         });
+    }
 
-        window.SettingsRequested += () => OpenSettings(window, settings, settingsStore);
-        _plugins.ShellState.OpenSettings = () => Dispatcher.Invoke(() => OpenSettings(window, settings, settingsStore));
-
-        // --screenshots=<folder> (with --demo) saves pictures of the notch for the website, then quits.
-        if (demo && Option(e, "--screenshots=") is { } shots)
+    /// <summary>Runs <paramref name="action"/> on the UI thread once, after <paramref name="delay"/>.</summary>
+    private void After(TimeSpan delay, Action action)
+    {
+        var timer = new DispatcherTimer(DispatcherPriority.Background, Dispatcher) { Interval = delay };
+        timer.Tick += (_, _) =>
         {
-            // --with-settings adds pictures of each section of the settings window, for checking its look.
-            Func<SettingsWindow>? openSettings = HasFlag(e, "--with-settings")
-                ? () =>
-                {
-                    OpenSettings(window, settings, settingsStore);
-                    return _settingsWindow!;
-                }
-                : null;
-            _ = TakeScreenshotsAsync(window, shots, openSettings);
-            return;
-        }
-
-        StartAutomation(window, settings, settingsStore, appData, e.Args);
-
-        _updates = new UpdateService(settings, settingsStore, _activities, Shutdown);
-        _updates.CleanUpDownloads();
-        if (HasFlag(e, UpdateService.UpdatedFlag))
-        {
-            UpdateService.AnnounceUpdated(_activities);
-        }
-        else
-        {
-            UpdateService.AnnounceFailedUpdateIfAny(_activities);
-        }
-
-        if (demo)
-        {
-            _demo = new DemoDriver(_activities);
-        }
+            timer.Stop();
+            action();
+        };
+        timer.Start();
     }
 
     /// <summary>

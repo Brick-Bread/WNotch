@@ -322,7 +322,7 @@ public sealed class AppSettings
 /// <summary>Loads and saves <see cref="AppSettings"/> as JSON. A missing or corrupt file yields defaults.</summary>
 public sealed class SettingsStore(string filePath)
 {
-    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
+    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true, TypeInfoResolver = StoreJsonContext.Resolver };
 
     public string FilePath { get; } = filePath;
 
