@@ -29,7 +29,7 @@
 <br>
 
 <p align="center">
-  <img src="site/themes/dark/home.webp" alt="The open notch: music, timer and calendar" width="88%">
+  <img src="site/themes/minimal-dark/home.webp" alt="The open notch: music, timer and calendar" width="88%">
 </p>
 
 ## ✨ Highlights
@@ -37,19 +37,19 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="site/themes/dark/pill-media.webp" alt="Music in the pill">
+      <img src="site/themes/minimal-dark/pill-media.webp" alt="Music in the pill">
       <h3>🎵 Music that glows</h3>
       Whatever is playing (Spotify, a browser tab, any app) shows with its artwork. The pill's rim glows in two colours taken from the album art and pulses to the beat. Play, pause, skip and seek without leaving what you are doing.
     </td>
     <td width="50%" valign="top">
-      <img src="site/themes/dark/pill-agent-needs-input.webp" alt="A coding agent that needs input">
+      <img src="site/themes/minimal-dark/pill-agent-needs-input.webp" alt="A coding agent that needs input">
       <h3>🤖 Your coding agents, at a glance</h3>
       Claude Code, Codex, opencode, Gemini CLI, Aider and OpenChamber are found wherever they run. The pill shimmers while they work, beats amber when one needs you, and goes green when it is done. Answer their permission prompts right from the notch.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="site/themes/dark/stats.webp" alt="System stats">
+      <img src="site/themes/minimal-dark/stats.webp" alt="System stats">
       <h3>📊 Much more when closed</h3>
       The info strip lets the closed pill grow wide, with the clock, weather, battery, agents, your next event or deadline, a running timer, song progress and CPU, split by thin dividers. You pick what shows and in what order.
     </td>

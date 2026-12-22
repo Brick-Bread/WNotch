@@ -39,7 +39,7 @@
 <section id="features">
 <span class="eyebrow">Features</span>
 <h2>Everything, at a glance.</h2>
-<p class="lead">Always on top, never takes focus, and leaves the screen completely while a game runs fullscreen.</p>
+<p class="lead">Always on top, never takes focus, shrinks to a slim bar over your browser's tabs, and leaves the screen completely while a game runs fullscreen.</p>
 <div class="bento">
 <div class="card w4"><span class="k"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3Zm11-2a3 3 0 1 1-3-3 3 3 0 0 1 3 3Z"/></svg></span><h3>Media</h3><p>Whatever is playing shows with its artwork, with play/pause, skip and click-to-seek when expanded.</p></div>
 <div class="card"><span class="k"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5Zm5 3a5 5 0 0 1 0 8"/></svg></span><h3>System HUDs</h3><p>Volume, audio output, brightness, charger, low battery, Bluetooth and Caps Lock.</p></div>
@@ -56,17 +56,16 @@
 <div class="card"><span class="k"><svg viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg></span><h3>Scriptable</h3><p>notch:// links, a notchctl command and a local webhook let scripts and CI show things in the pill.</p></div>
 <div class="card"><span class="k"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></span><h3>Deadlines and widgets</h3><p>The next deadline sits at the top of the pill and takes it over as it nears. Plus a Pomodoro timer, .ics events and live system stats.</p></div>
 <div class="card w3"><span class="k"><svg viewBox="0 0 24 24"><path d="M3 4h18v6a9 9 0 0 1-18 0V4Z"/></svg></span><h3>Notch or island</h3><p>Grow out of the screen edge or float as a Dynamic Island, at the top or in the taskbar.</p></div>
-<div class="card w3"><span class="k"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 12l6-6"/></svg></span><h3>Themes</h3><p>Dark, light or follow Windows, with your own accent colour. Plugins add whole new looks.</p></div>
+<div class="card w3"><span class="k"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 12l6-6"/></svg></span><h3>Styles and themes</h3><p>Four styles, dark, light or following Windows, with your own accent colour. Plugins add whole new looks.</p></div>
 </div>
 </section>
 
 <section id="themes" class="themes">
 <span class="eyebrow">Themes</span>
 <h2>Make it yours.</h2>
-<p class="lead">Dark and light are built in, and the next version brings four styles that change the layout too. Theme plugins restyle every surface, font and corner. Every picture below is the real app, rendered with each theme.</p>
+<p class="lead">Four styles are built in, each in dark and light, and they change the layout as well as the colours. Theme plugins restyle every surface, font and corner. Every picture below is the real app, rendered with each theme.</p>
 <div class="picker">
  <div class="row"><span class="lab">Built in</span><div class="chips" id="gBuilt"></div></div>
- <div class="row"><span class="lab">Next version</span><div class="chips" id="gNext"></div></div>
  <div class="row"><span class="lab">Plugins</span><div class="chips" id="gPlug"></div></div>
 </div>
 <div class="gallery" id="gallery">
@@ -84,7 +83,7 @@
 <section>
 <span class="eyebrow">Inside</span>
 <h2>Hover, and it opens.</h2>
-<p class="lead">Home has what is playing, a timer and your calendar; Stats shows the machine; the Shelf holds files for later. Shown in Ultra minimal, the style the next version starts with.</p>
+<p class="lead">Home has what is playing, a timer and your calendar; Stats shows the machine; the Shelf holds files for later. Shown in Ultra minimal, the style it starts with.</p>
 <div class="inside">
 <div class="stage"><img class="shot" src="shots/home.png" alt="The Home tab with media controls, a timer and a calendar" loading="lazy"></div>
 <div class="stage"><img class="shot" src="shots/stats.png" alt="The Stats tab with CPU, memory, GPU, network and battery" loading="lazy"></div>
@@ -161,17 +160,15 @@ later(function(){
 
 (function(){
  var THEMES=[
-  {id:"dark",name:"Dark",group:0,bg:"#000",fg:"#fff",ac:"#4a9eff",g1:"#0c0d14",g2:"#26325a",gf:"#fff",note:"Built in"},
-  {id:"light",name:"Light",group:0,bg:"#f3f3f5",fg:"#16161c",ac:"#2b6fe0",g1:"#e4e5ec",g2:"#fff",gf:"#16161c",note:"Built in"},
+  {id:"minimal-dark",name:"Ultra minimal",group:0,bg:"#000",fg:"#f5f5f5",ac:"#fff",g1:"#0a0a0a",g2:"#2a2a2e",gf:"#fff",note:"Built in, in dark and light"},
+  {id:"glassy-dark",name:"Glassy & vivid",group:0,bg:"#3f4458",fg:"#fff",ac:"#ff9ff0",g1:"#1b1830",g2:"#6a3d86",gf:"#fff",note:"Built in, in dark and light"},
+  {id:"playful-dark",name:"Playful & bold",group:0,bg:"#121212",fg:"#f4f1ea",ac:"#d4ff3a",g1:"#1a1a16",g2:"#5b4a99",gf:"#fff",note:"Built in, in dark and light"},
+  {id:"techy-dark",name:"Sharp & techy",group:0,bg:"#0a0b0d",fg:"#e8eaed",ac:"#3ee0ff",g1:"#07090b",g2:"#0f3a46",gf:"#fff",note:"Built in, in dark and light"},
+  {id:"minimal-light",name:"Ultra minimal / Light",group:0,bg:"#fff",fg:"#111",ac:"#111",g1:"#dcdce0",g2:"#fff",gf:"#16161c",note:"Built in, in dark and light"},
+  {id:"glassy-light",name:"Glassy & vivid / Light",group:0,bg:"#f7f7fb",fg:"#16161c",ac:"#7a4fd0",g1:"#d9d3ee",g2:"#fff",gf:"#16161c",note:"Built in, in dark and light"},
+  {id:"playful-light",name:"Playful & bold / Light",group:0,bg:"#f4f1ea",fg:"#111",ac:"#d9480f",g1:"#e2dccb",g2:"#c8b4ff",gf:"#16161c",note:"Built in, in dark and light"},
+  {id:"techy-light",name:"Sharp & techy / Light",group:0,bg:"#fbfbfc",fg:"#111",ac:"#0077a8",g1:"#dde3e7",g2:"#fff",gf:"#16161c",note:"Built in, in dark and light"},
   {id:"new-age",name:"New Age",group:0,bg:"#03040a",fg:"#eceff7",ac:"#2d5bff",g1:"#05060e",g2:"#24307a",gf:"#fff",note:"Comes with Notch: pick it under Plugin theme",href:"https://github.com/Brick-Bread/WNotch/tree/main/builtin/NewAgeTheme"},
-  {id:"minimal-dark",name:"Ultra minimal",group:2,bg:"#000",fg:"#f5f5f5",ac:"#fff",g1:"#0a0a0a",g2:"#2a2a2e",gf:"#fff",note:"Built in from the next version, in dark and light"},
-  {id:"glassy-dark",name:"Glassy & vivid",group:2,bg:"#3f4458",fg:"#fff",ac:"#ff9ff0",g1:"#1b1830",g2:"#6a3d86",gf:"#fff",note:"Built in from the next version, in dark and light"},
-  {id:"playful-dark",name:"Playful & bold",group:2,bg:"#121212",fg:"#f4f1ea",ac:"#d4ff3a",g1:"#1a1a16",g2:"#5b4a99",gf:"#fff",note:"Built in from the next version, in dark and light"},
-  {id:"techy-dark",name:"Sharp & techy",group:2,bg:"#0a0b0d",fg:"#e8eaed",ac:"#3ee0ff",g1:"#07090b",g2:"#0f3a46",gf:"#fff",note:"Built in from the next version, in dark and light"},
-  {id:"minimal-light",name:"Ultra minimal / Light",group:2,bg:"#fff",fg:"#111",ac:"#111",g1:"#dcdce0",g2:"#fff",gf:"#16161c",note:"Built in from the next version, in dark and light"},
-  {id:"glassy-light",name:"Glassy & vivid / Light",group:2,bg:"#f7f7fb",fg:"#16161c",ac:"#7a4fd0",g1:"#d9d3ee",g2:"#fff",gf:"#16161c",note:"Built in from the next version, in dark and light"},
-  {id:"playful-light",name:"Playful & bold / Light",group:2,bg:"#f4f1ea",fg:"#111",ac:"#d9480f",g1:"#e2dccb",g2:"#c8b4ff",gf:"#16161c",note:"Built in from the next version, in dark and light"},
-  {id:"techy-light",name:"Sharp & techy / Light",group:2,bg:"#fbfbfc",fg:"#111",ac:"#0077a8",g1:"#dde3e7",g2:"#fff",gf:"#16161c",note:"Built in from the next version, in dark and light"},
   {id:"glass-smoked",name:"Glass / Smoked",group:1,bg:"#181d20",fg:"#eef2f1",ac:"#9fe8c8",g1:"#11181a",g2:"#2c4a43",gf:"#fff",note:"Plugin: Notch Glass",href:"https://github.com/Brick-Bread/wnotch-glass"},
   {id:"glass-frosted",name:"Glass / Frosted",group:1,bg:"#e4ecea",fg:"#1b2a27",ac:"#2f8f78",g1:"#c9d8d4",g2:"#f2fbf8",gf:"#16221f",note:"Plugin: Notch Glass",href:"https://github.com/Brick-Bread/wnotch-glass"},
   {id:"catppuccin-latte",name:"Catppuccin Latte",group:1,bg:"#dfe2ec",fg:"#4c4f69",ac:"#8839ef",g1:"#d6d9e6",g2:"#f3e8ff",gf:"#4c4f69",note:"Plugin: Notch Catppuccin",href:"https://github.com/Brick-Bread/wnotch-catppuccin"},
@@ -197,7 +194,7 @@ later(function(){
   b.onclick=function(){pickedByUser=true;setTheme(THEMES.indexOf(t),true)};
   box.appendChild(b);chipEls.push({t:t,b:b});
  }
- THEMES.forEach(function(t){if(t.group!==2)chip(t,$("heroChips"));chip(t,$(["gBuilt","gPlug","gNext"][t.group]))});
+ THEMES.forEach(function(t){if(!/ Light$/.test(t.name))chip(t,$("heroChips"));chip(t,t.group?$("gPlug"):$("gBuilt"))});
 
  var gal=$("gallery"),galSeen=false;
  function preload(t){["home","stats"].forEach(function(n){var i=new Image();i.src="themes/"+t.id+"/"+n+".webp"})}
