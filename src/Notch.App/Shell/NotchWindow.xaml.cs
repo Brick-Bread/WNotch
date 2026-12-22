@@ -1398,13 +1398,21 @@ public partial class NotchWindow : Window
         PixelRect window = _windowBounds;
         int width = (int)Math.Round(Island.Width * scale);
         int height = (int)Math.Round(Island.Height * scale);
+
+        // Too thin for a blur to be seen, and it sits over a window's tabs.
+        if (_aside && Island.Height <= AsideHeight + 1)
+        {
+            _backdrop.Hide();
+            return;
+        }
+
         int gap = (int)Math.Round(EdgeGap * scale);
         int left = _placement.AtBottom
-            ? (int)Math.Round(IslandPlacement.SideInset * scale)
-            : (window.Width - width) / 2;
-        int top = _placement.AtBottom ? window.Height - gap - height : gap;
+            ? window.Left + (int)Math.Round(IslandPlacement.SideInset * scale)
+            : window.Left + ((window.Width - width) / 2);
+        int top = _placement.AtBottom ? window.Bottom - gap - height : window.Top + gap;
         FlushEdge edge = _placement.Floating ? FlushEdge.None : _placement.AtBottom ? FlushEdge.Bottom : FlushEdge.Top;
-        _backdrop.Show(_hwnd, window, new PixelRect(left, top, left + width, top + height), (int)Math.Round(_islandRadius * scale), edge);
+        _backdrop.Show(_hwnd, new PixelRect(left, top, left + width, top + height), (int)Math.Round(_islandRadius * scale), edge);
     }
 
     private void ApplyShape()
